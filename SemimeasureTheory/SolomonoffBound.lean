@@ -541,13 +541,37 @@ theorem solomonoff_bound_mixture {ν : List Bool → ℝ} {w : ℝ}
                 / (w * μ x + (1 - w) * ν x)) ^ 2))
     ≤ Real.log (1 / w) := by
   have h1w : (0 : ℝ) ≤ 1 - w := by linarith
-  apply solomonoff_bound hμ0 hμadd hμroot
-    (fun x => by have := hμ0 x; have := hν0 x; positivity)
-    (fun x => by nlinarith [hνsuper x, hμadd x])
-    (by rw [hμroot]; nlinarith [hνroot])
+  exact solomonoff_bound (ρ := fun x => w * μ x + (1 - w) * ν x) (c := w) hμ0 hμadd hμroot
+    (fun x => by
+      show (0 : ℝ) ≤ w * μ x + (1 - w) * ν x
+      have h1 := mul_nonneg hw0.le (hμ0 x)
+      have h2 := mul_nonneg h1w (hν0 x)
+      linarith)
+    (fun x => by
+      show w * μ (false :: x) + (1 - w) * ν (false :: x)
+          + (w * μ (true :: x) + (1 - w) * ν (true :: x)) ≤ w * μ x + (1 - w) * ν x
+      have h1 : w * (μ (false :: x) + μ (true :: x)) = w * μ x := by rw [hμadd x]
+      have h2 : (1 - w) * (ν (false :: x) + ν (true :: x)) ≤ (1 - w) * ν x :=
+        mul_le_mul_of_nonneg_left (hνsuper x) h1w
+      ring_nf at h1 h2 ⊢
+      linarith)
+    (by
+      show w * μ [] + (1 - w) * ν [] ≤ 1
+      rw [hμroot]
+      nlinarith [hνroot, hν0 ([] : List Bool)])
     hw0
-    (fun x => by nlinarith [hν0 x])
+    (fun x => by
+      show w * μ x ≤ w * μ x + (1 - w) * ν x
+      have h2 := mul_nonneg h1w (hν0 x)
+      linarith)
+    n
 
 end Main
 
 end SolomonoffBound
+
+-- Axiom audit (checked 2026-07-21, output of `#print axioms`):
+-- 'SolomonoffBound.solomonoff_bound' depends on axioms:
+--   [propext, Classical.choice, Quot.sound]
+-- 'SolomonoffBound.solomonoff_bound_mixture' depends on axioms:
+--   [propext, Classical.choice, Quot.sound]
