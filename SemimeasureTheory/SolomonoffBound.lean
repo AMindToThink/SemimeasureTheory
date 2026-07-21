@@ -90,10 +90,14 @@ lemma two_sq_le_neg_log_one_sub {q : ℝ} (h0 : 0 ≤ q) (h1 : q < 1) :
       (Real.hasDerivAt_log h1t).comp t hinner
     have hsq : HasDerivAt (fun s : ℝ => 2 * s ^ 2) (2 * ((2 : ℕ) * t ^ (2 - 1) * 1)) t :=
       ((hasDerivAt_id t).pow 2).const_mul (2 : ℝ)
-    have := hlog.neg.sub hsq
-    convert this using 1
-    push_cast
-    ring
+    have h2 : HasDerivAt (fun s : ℝ => -Real.log (1 - s) - 2 * s ^ 2)
+        (-((1 - t)⁻¹ * (-1)) - 2 * ((2 : ℕ) * t ^ (2 - 1) * 1)) t := hlog.neg.sub hsq
+    have h3 : -((1 - t)⁻¹ * (-1)) - 2 * (((2 : ℕ) : ℝ) * t ^ (2 - 1) * 1)
+        = (1 - t)⁻¹ - 4 * t := by
+      norm_num
+      ring
+    rw [h3] at h2
+    exact h2
   have key : MonotoneOn (fun s : ℝ => -Real.log (1 - s) - 2 * s ^ 2) (Set.Ico (0 : ℝ) 1) := by
     apply monotoneOn_of_deriv_nonneg (convex_Ico 0 1)
     · apply ContinuousOn.sub
@@ -119,8 +123,8 @@ lemma two_sq_le_neg_log_one_sub {q : ℝ} (h0 : 0 ≤ q) (h1 : q < 1) :
   have h0mem : (0 : ℝ) ∈ Set.Ico (0 : ℝ) 1 := ⟨le_refl 0, one_pos⟩
   have hqmem : q ∈ Set.Ico (0 : ℝ) 1 := ⟨h0, h1⟩
   have := key h0mem hqmem h0
-  simp only [sub_zero, Real.log_one, neg_zero, zero_pow, mul_zero, sub_self] at this
-  linarith [this]
+  simp only [sub_zero, Real.log_one, neg_zero] at this
+  nlinarith [this]
 
 /-- Classical two-point Pinsker inequality, interior case:
 `2 (p − q)² ≤ p log (p/q) + (1−p) log ((1−p)/(1−q))` for `p, q ∈ (0,1)`. -/
@@ -147,11 +151,17 @@ lemma pinsker_two_point {p q : ℝ} (hp0 : 0 < p) (hp1 : p < 1) (hq0 : 0 < q) (h
     have d3 : HasDerivAt (fun s : ℝ => 2 * (p - s) ^ 2)
         (2 * ((2 : ℕ) * (p - t) ^ (2 - 1) * (-1))) t :=
       (((hasDerivAt_id t).const_sub p).pow 2).const_mul (2 : ℝ)
-    have := (d1.neg.sub d2).sub d3
-    convert this using 1
-    push_cast
-    field_simp
-    ring
+    have h2 : HasDerivAt g
+        (-(p * t⁻¹) - (1 - p) * ((1 - t)⁻¹ * (-1))
+          - 2 * ((2 : ℕ) * (p - t) ^ (2 - 1) * (-1))) t := (d1.neg.sub d2).sub d3
+    have h3 : -(p * t⁻¹) - (1 - p) * ((1 - t)⁻¹ * (-1))
+          - 2 * (((2 : ℕ) : ℝ) * (p - t) ^ (2 - 1) * (-1))
+        = (t - p) * (1 - 2 * t) ^ 2 / (t * (1 - t)) := by
+      norm_num
+      field_simp
+      ring
+    rw [h3] at h2
+    exact h2
   have hcont : ∀ a b : ℝ, 0 < a → b < 1 → ContinuousOn g (Set.Icc a b) := by
     intro a b ha hb
     apply ContinuousOn.sub
@@ -224,7 +234,7 @@ lemma entropy_ineq {p q q' : ℝ} (hp0 : 0 ≤ p) (hp1 : p ≤ 1) (hq : 0 ≤ q)
     have hsq : q ^ 2 ≤ (1 - q') ^ 2 := by nlinarith
     have hA := two_sq_le_neg_log_one_sub (q := 1 - q') (by linarith) (by linarith)
     rw [show (1 : ℝ) - (1 - q') = q' by ring] at hA
-    simp only [zero_sub, neg_sq, zero_mul, sub_zero, zero_add, one_mul, zero_div,
+    simp only [zero_sub, neg_sq, sub_zero, zero_add, one_mul, zero_div,
       Real.log_zero, mul_zero]
     rw [one_div, Real.log_inv]
     nlinarith [hA, hsq]
@@ -236,8 +246,8 @@ lemma entropy_ineq {p q q' : ℝ} (hp0 : 0 ≤ p) (hp1 : p ≤ 1) (hq : 0 ≤ q)
     have hsq : q' ^ 2 ≤ (1 - q) ^ 2 := by nlinarith
     have hA := two_sq_le_neg_log_one_sub (q := 1 - q) (by linarith) (by linarith)
     rw [show (1 : ℝ) - (1 - q) = q by ring] at hA
-    simp only [sub_self, zero_sub, neg_sq, zero_mul, add_zero, one_mul, zero_div,
-      Real.log_zero, mul_zero, zero_mul]
+    simp only [sub_self, zero_sub, neg_sq, add_zero, one_mul, zero_div,
+      Real.log_zero, mul_zero]
     rw [one_div, Real.log_inv]
     nlinarith [hA, hsq]
   · -- interior case `0 < p < 1`.
@@ -258,11 +268,16 @@ lemma entropy_ineq {p q q' : ℝ} (hp0 : 0 ≤ p) (hp1 : p ≤ 1) (hq : 0 ≤ q)
       have d2 : HasDerivAt (fun u : ℝ => ((1 - p) - u) ^ 2)
           ((2 : ℕ) * ((1 - p) - s) ^ (2 - 1) * (-1)) s :=
         ((hasDerivAt_id s).const_sub (1 - p)).pow 2
-      have := d1.neg.sub d2
-      convert this using 1
-      push_cast
-      field_simp
-      ring
+      have h2 : HasDerivAt G
+          (-((1 - p) * s⁻¹) - (2 : ℕ) * ((1 - p) - s) ^ (2 - 1) * (-1)) s :=
+        d1.neg.sub d2
+      have h3 : -((1 - p) * s⁻¹) - ((2 : ℕ) : ℝ) * ((1 - p) - s) ^ (2 - 1) * (-1)
+          = (2 * s * ((1 - p) - s) - (1 - p)) / s := by
+        norm_num
+        field_simp
+        ring
+      rw [h3] at h2
+      exact h2
     have hanti : AntitoneOn G (Set.Icc q' (1 - q)) := by
       apply antitoneOn_of_deriv_nonpos (convex_Icc q' (1 - q))
       · apply ContinuousOn.sub
@@ -452,7 +467,7 @@ lemma sqErr_le_stepKL (hμ0 : ∀ x, 0 ≤ μ x)
     have hq0 : 0 ≤ q := div_nonneg (hρ0 _) hρx.le
     have hq'0 : 0 ≤ q' := div_nonneg (hρ0 _) hρx.le
     have hsum : q + q' ≤ 1 := by
-      rw [hq_def, hq'_def, div_add_div_same, div_le_one hρx]
+      rw [hq_def, hq'_def, ← add_div, div_le_one hρx]
       exact hρsuper x
     have hpq : 0 < p → 0 < q := by
       intro hp
@@ -468,9 +483,9 @@ lemma sqErr_le_stepKL (hμ0 : ∀ x, 0 ≤ μ x)
       exact div_pos (rho_pos_of_mu_pos hc hdom hμt) hρx
     have key := entropy_ineq hp0 hp1 hq0 hq'0 hsum hpq hpq'
     have hmul := mul_le_mul_of_nonneg_left key hx0.le
-    rw [← h1p] at hmul ⊢
-    rw [hμf_eq, hμt_eq]
-    nlinarith [hmul]
+    rw [← h1p, hμf_eq, hμt_eq]
+    ring_nf at hmul ⊢
+    linarith [hmul]
 
 /-- **Finitary Solomonoff completeness bound.**
 

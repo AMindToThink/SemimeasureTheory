@@ -93,6 +93,29 @@ theorem universal_unique (F : ℕ → Semimeasure) {ξ₁ ξ₂ : Semimeasure}
   obtain ⟨i₂, hi₂⟩ := m₂
   exact ⟨hi₂ ▸ h₁ i₂, hi₁ ▸ h₂ i₁⟩
 
+/-- Dominance is preserved by `⊓`: if `ρ₁` and `ρ₂` both dominate `ν`,
+so does `ρ₁ ⊓ ρ₂`. -/
+lemma Dominates.inf {ρ₁ ρ₂ ν : Semimeasure}
+    (h₁ : Dominates ρ₁ ν) (h₂ : Dominates ρ₂ ν) : Dominates (ρ₁ ⊓ ρ₂) ν := by
+  obtain ⟨c₁, hc₁, h₁⟩ := h₁
+  obtain ⟨c₂, hc₂, h₂⟩ := h₂
+  refine ⟨c₁ ⊓ c₂, by simp [hc₁, hc₂], fun x => ?_⟩
+  rw [inf_apply]
+  exact le_inf (le_trans (mul_le_mul_right' inf_le_left _) (h₁ x))
+    (le_trans (mul_le_mul_right' inf_le_right _) (h₂ x))
+
+/-- **The universal class is closed under `⊓`.**  Relevant to Hutter's
+open Problem 2.3(a): every universal *mixture* fails to converge on some
+Martin-Löf random sequence (Lattimore–Hutter 2013), but the class of
+dominant semimeasures is strictly larger than the mixtures
+(Wood–Sunehag–Hutter 2011); infima of universal mixtures are dominant
+without being mixtures in any obvious way, so they are candidates in the
+open gap. -/
+theorem IsUniversalFor.inf {F : ℕ → Semimeasure} {ξ₁ ξ₂ : Semimeasure}
+    (h₁ : IsUniversalFor F ξ₁) (h₂ : IsUniversalFor F ξ₂) :
+    IsUniversalFor F (ξ₁ ⊓ ξ₂) :=
+  fun i => (h₁ i).inf (h₂ i)
+
 /-! ## Canonical weights -/
 
 /-- The canonical geometric weights `w i = 2^{-(i+1)}`. -/
