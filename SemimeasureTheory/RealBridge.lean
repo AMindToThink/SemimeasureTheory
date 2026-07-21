@@ -10,6 +10,7 @@ universal-mixture corollary of the completeness bound.
 
 import SemimeasureTheory.Defs
 import SemimeasureTheory.Dominance
+import SemimeasureTheory.SolomonoffBound
 
 open scoped ENNReal
 
@@ -67,5 +68,29 @@ lemma mix_toRealFun_dominates (w : ℕ → ℝ≥0∞) (ν : ℕ → Semimeasure
     (w i).toReal * (ν i).toRealFun x ≤ (mix w ν hw).toRealFun x := by
   rw [toRealFun, toRealFun, ← ENNReal.toReal_mul]
   exact ENNReal.toReal_mono ((mix w ν hw).ne_top x) (le_mix w ν hw i x)
+
+/-- **Solomonoff completeness for bundled semimeasures.**  If the
+semimeasure `ρ` multiplicatively dominates the measure `μ` (unit total
+mass), then there is a constant `c > 0` with cumulative squared prediction
+error at most `log (1/c)`, uniformly over all horizons.  Instantiating `ρ`
+with a universal element (`exists_universal`) makes this Solomonoff/Hutter
+completeness minus only the effectivity of the enumeration. -/
+theorem solomonoff_bound_of_dominates (μ ρ : Semimeasure)
+    (hμ : IsMeasure μ) (hroot : μ [] = 1) (hdom : Dominates ρ μ) :
+    ∃ c : ℝ, 0 < c ∧ ∀ n : ℕ,
+      ∑ t ∈ Finset.range n, SolomonoffBound.rsum t (fun x =>
+        μ.toRealFun x
+          * ((μ.toRealFun (false :: x) / μ.toRealFun x
+              - ρ.toRealFun (false :: x) / ρ.toRealFun x) ^ 2
+           + (μ.toRealFun (true :: x) / μ.toRealFun x
+              - ρ.toRealFun (true :: x) / ρ.toRealFun x) ^ 2))
+      ≤ Real.log (1 / c) := by
+  obtain ⟨c, hc, hcdom⟩ := hdom.toRealFun
+  refine ⟨c, hc, fun n => ?_⟩
+  exact SolomonoffBound.solomonoff_bound
+    μ.toRealFun_nonneg hμ.toRealFun_add
+    (by rw [toRealFun, hroot, ENNReal.toReal_one])
+    ρ.toRealFun_nonneg ρ.toRealFun_superadditive ρ.toRealFun_root_le_one
+    hc hcdom n
 
 end Semimeasure

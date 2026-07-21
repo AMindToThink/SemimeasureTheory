@@ -5,3 +5,4 @@ import SemimeasureTheory.Martingale
 import SemimeasureTheory.Normalization
 import SemimeasureTheory.Dominance
 import SemimeasureTheory.SolomonoffBound
+import SemimeasureTheory.RealBridge
