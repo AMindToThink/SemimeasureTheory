@@ -5,5 +5,6 @@ import SemimeasureTheory.Martingale
 import SemimeasureTheory.Normalization
 import SemimeasureTheory.Dominance
 import SemimeasureTheory.SolomonoffBound
+import SemimeasureTheory.MixtureDistance
 import SemimeasureTheory.RealBridge
 import SemimeasureTheory.Examples
