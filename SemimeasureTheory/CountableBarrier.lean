@@ -71,7 +71,7 @@ lemma isPrefixOf_prefixList (z : ℕ → Bool) (n : ℕ) :
   | zero => trivial
   | succ n ih =>
     simp only [prefixList, IsPrefixOf, prefixList_length]
-    exact ⟨ih, rfl⟩
+    exact ⟨ih, trivial⟩
 
 lemma diracPath_prefixList (z : ℕ → Bool) (n : ℕ) :
     diracPath z (prefixList z n) = 1 := by
@@ -141,11 +141,16 @@ lemma sum_le_levelSum :
     have hdisj : (↑T : Set (List Bool)).PairwiseDisjoint
         (fun y => ({false :: y, true :: y} : Finset (List Bool))) := by
       intro y1 _ y2 _ hne
-      simp only [Function.onFun_apply]
-      rw [Finset.disjoint_left]
+      rw [Function.onFun_apply, Finset.disjoint_left]
       intro x hx1 hx2
       simp only [Finset.mem_insert, Finset.mem_singleton] at hx1 hx2
-      rcases hx1 with rfl | rfl <;> rcases hx2 with h | h <;> simp_all
+      rcases hx1 with rfl | rfl
+      · rcases hx2 with h | h
+        · injection h with h1 h2; exact hne h2
+        · injection h with h1 h2; exact Bool.noConfusion h1
+      · rcases hx2 with h | h
+        · injection h with h1 h2; exact Bool.noConfusion h1
+        · injection h with h1 h2; exact hne h2
     have hpair : ∀ y : List Bool,
         ∑ x ∈ ({false :: y, true :: y} : Finset (List Bool)), f x
           = f (false :: y) + f (true :: y) := by
@@ -191,7 +196,7 @@ theorem no_universal_over_all_paths :
   have hexists : ∃ k : ℕ,
       ¬ {z : ℕ → Bool | ((k : ℝ≥0∞) + 1)⁻¹ ≤ c z}.Countable := by
     by_contra hall
-    push_neg at hall
+    push Not at hall
     apply not_countable_univ_paths
     have hcover : (Set.univ : Set (ℕ → Bool)) ⊆
         ⋃ k : ℕ, {z : ℕ → Bool | ((k : ℝ≥0∞) + 1)⁻¹ ≤ c z} := by
@@ -219,7 +224,7 @@ theorem no_universal_over_all_paths :
     by_contra hne
     obtain ⟨i, hiD, hne_i⟩ := hD z z' hne
     have hle : D z z' ≤ N :=
-      Finset.le_sup (f := fun p => D p.1 p.2)
+      Finset.le_sup (f := fun p => D p.1 p.2) (b := (z, z'))
         (Finset.mem_product.mpr ⟨Finset.mem_coe.mp hz, Finset.mem_coe.mp hz'⟩)
     exact hne_i (bit_eq_of_prefixList_eq N heq i (lt_of_lt_of_le hiD hle))
   -- The `k + 2` distinct length-`N` prefixes, each of `ξ`-mass `≥ (k+1)⁻¹`.

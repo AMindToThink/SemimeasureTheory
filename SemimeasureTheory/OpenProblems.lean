@@ -1,0 +1,87 @@
+/-
+# Open problems, stated formally
+
+This file contains *no proofs* — its contribution is precision.  Each
+definition below is a `Prop` that makes a previously informal question
+well-posed inside the formal development.  (`def`, not `theorem`: nothing
+here is claimed.)
+
+Context (established in this development + literature, 2026):
+* Every universal *mixture* fails posterior convergence on some Martin-Löf
+  random sequence (Lattimore–Hutter 2013), and normalization does not help.
+* The dominant lower-semicomputable semimeasures strictly exceed the
+  mixtures (Wood–Sunehag–Hutter 2011); Hutter's Problem 2.3(a) — does some
+  dominant non-mixture semimeasure converge on all random sequences? — is
+  open (100€).
+* This development proved the universal class is closed under `⊓`
+  (`IsUniversalFor.inf`), giving concrete dominant candidates that are not
+  obviously mixtures.  The questions below carve that observation into
+  exact statements.
+-/
+
+import SemimeasureTheory.Dominance
+import SemimeasureTheory.Normalization
+
+open scoped ENNReal
+
+namespace Semimeasure.OpenProblems
+
+/-- Positive subconvex weight systems. -/
+def PosWeights (w : ℕ → ℝ≥0∞) : Prop := (∑' i, w i ≤ 1) ∧ ∀ i, w i ≠ 0
+
+/-- **Q1 (inf-absorption).**  For a fixed countable family `F`, is the
+pointwise infimum of two positively-weighted mixtures over `F` always
+dominance-equivalent to a *single* mixture over `F`?
+
+Remarks (proved on paper during this session, worth formalizing):
+* For *finite* families the answer is YES with constant
+  `max_i (w_i / min(w_i, v_i))`.
+* In general `mix (w ⊓ v) F ≤ mix w F ⊓ mix v F ≤ mix w F`, so the inf is
+  sandwiched between mixtures; the question is whether the lower sandwich
+  is tight up to a constant, or whether for some infinite family the inf
+  escapes the mixture class *within the dominance order over `F`*.
+* If NO for the family of all lower semicomputable semimeasures, the
+  `⊓`-construction produces dominance-classes of universal objects with
+  genuinely non-mixture structure — new territory for Hutter's
+  Problem 2.3(a).  (Note ML-convergence is *not* dominance-invariant —
+  Hutter–Muchnik — so even a YES leaves the `⊓`-candidates interesting:
+  equivalence does not transfer convergence.) -/
+def InfAbsorption : Prop :=
+  ∀ (F : ℕ → Semimeasure) (w v : ℕ → ℝ≥0∞)
+    (hw : PosWeights w) (hv : PosWeights v),
+    ∃ (u : ℕ → ℝ≥0∞) (hu : PosWeights u),
+      DomEquiv (mix w F hw.1 ⊓ mix v F hv.1) (mix u F hu.1)
+
+/-- **Q2 (normalization monotonicity).**  Is Solomonoff normalization
+monotone with respect to dominance?  `normalize` fixes measures, inflates
+semimeasures (`le_normalize`), and repairs defects — but conditioning is
+notoriously non-monotone, and a counterexample would sharpen the
+Lattimore–Hutter–Gavane phenomenon (normalization changes *which* bits are
+predicted, not just by how much). -/
+def NormalizeMonotone : Prop :=
+  ∀ ν ρ : Semimeasure, Dominates ρ ν → Dominates (normalize ρ) (normalize ν)
+
+/-- **Q3 (defect of the inf).**  The inf of two *measures* need not be a
+measure.  Quantitatively: is the total halting mass of `μ₁ ⊓ μ₂` bounded
+by (a constant times) the total variation-type distance between `μ₁` and
+`μ₂` at infinity?  A clean identity here would make the `⊓`-operation's
+departure from the measure class exactly measurable, tying Q1 to the
+geometry of the dominance order near the measures. -/
+def InfDefectBound : Prop :=
+  ∀ μ₁ μ₂ : Semimeasure, IsMeasure μ₁ → IsMeasure μ₂ →
+    (∑' t : ℕ, levelSum t (defect (μ₁ ⊓ μ₂)))
+      ≤ (μ₁ [] + μ₂ []) - 2 * tailMass (μ₁ ⊓ μ₂)
+
+/-- **Q4 (Hutter Problem 2.3(a), structural surrogate).**  The faithful
+statement needs Martin-Löf randomness (not yet formalized here).  The
+dominance-order surrogate: does there exist, for every countable family
+`F` containing a designated true measure `μ`, a semimeasure that dominates
+all of `F` yet is NOT dominance-equivalent to any mixture over `F`?
+(Wood–Sunehag–Hutter answered YES for the effective family by an explicit
+construction; a purely order-theoretic proof — or refutation for
+particular families — would locate exactly where effectivity matters.) -/
+def DominantNonMixture (F : ℕ → Semimeasure) : Prop :=
+  ∃ ξ : Semimeasure, IsUniversalFor F ξ ∧
+    ∀ (u : ℕ → ℝ≥0∞) (hu : PosWeights u), ¬ DomEquiv ξ (mix u F hu.1)
+
+end Semimeasure.OpenProblems

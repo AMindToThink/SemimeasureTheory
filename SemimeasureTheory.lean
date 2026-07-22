@@ -7,4 +7,6 @@ import SemimeasureTheory.Dominance
 import SemimeasureTheory.SolomonoffBound
 import SemimeasureTheory.MixtureDistance
 import SemimeasureTheory.RealBridge
+import SemimeasureTheory.CountableBarrier
+import SemimeasureTheory.OpenProblems
 import SemimeasureTheory.Examples
