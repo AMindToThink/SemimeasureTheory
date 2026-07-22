@@ -27,9 +27,17 @@ analytic results depend only on `propext`, `Classical.choice`, `Quot.sound`.
 | `Dominance` | Multiplicative dominance preorder; dominance-equivalence setoid; **universality of positively-weighted mixtures**; uniqueness of universal elements up to `Θ(1)`; **the universal class is closed under `⊓`** (candidates in the open gap of Hutter's Problem 2.3(a)). |
 | `SolomonoffBound` | **Finitary Solomonoff completeness** (believed to be the first machine-checked version in any proof assistant): `ρ ≥ c·μ` implies cumulative μ-expected squared prediction error `≤ ln(1/c)`, uniformly in the horizon — including a from-scratch two-point subnormalized Pinsker inequality (Hutter's entropy inequality) and exact KL chain-rule telescoping. Plus the two-component mixture corollary. |
 | `RealBridge` | `toReal` bridge and the capstone: `solomonoff_bound_of_dominates` for bundled semimeasures — universality ⇒ completeness, end to end. |
-| `CountableBarrier` | *(in progress)* No semimeasure dominates the Dirac measures of uncountably many paths: **universality is intrinsically countable**, explaining why effectivity is the canonical selection principle. |
-| `Representation` | *(in progress)* Theorem A: semimeasures = sub-probability Borel measures on `2^≤ω`; the defect is the halting atom. |
+| `CountableBarrier` | No semimeasure dominates the Dirac path measures of every infinite sequence: **universality is intrinsically countable**, explaining why effectivity is the canonical selection principle. |
+| `MixtureDistance` | Book Ex. 3.11.10 [C23]: two predictors dominating `μ` with constants `c₁, c₂` predict within cumulative squared distance `2(ln(1/c₁)+ln(1/c₂))` of each other. |
+| `OpenProblems` | Formal `Prop`-statements of the sharp questions this framework surfaces (inf-absorption, normalization monotonicity, the Problem 2.3(a) structural surrogate). |
+| `ResolvedQuestions` | **Q2 resolved negatively**: normalization is *not* dominance-monotone (`not_normalizeMonotone`, explicit `geoPath` vs uniform counterexample). |
 | `Examples` | Bernoulli environments; end-to-end machine-checked completeness bound for a concrete universal mixture. |
+
+Future work (planned, not yet formalized): `Representation` — Theorem A,
+semimeasures = sub-probability Borel measures on `2^≤ω` with the defect as
+halting atom (construction plan in `../semimeasure-research/docs/HANDOFF.md`);
+μ-relative martingale convergence (qualitative Solomonoff, on-sequence
+a.s. ratio convergence).
 
 ## Convention
 

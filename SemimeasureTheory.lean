@@ -9,4 +9,5 @@ import SemimeasureTheory.MixtureDistance
 import SemimeasureTheory.RealBridge
 import SemimeasureTheory.CountableBarrier
 import SemimeasureTheory.OpenProblems
+import SemimeasureTheory.ResolvedQuestions
 import SemimeasureTheory.Examples
