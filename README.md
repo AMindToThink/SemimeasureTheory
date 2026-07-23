@@ -29,8 +29,12 @@ analytic results depend only on `propext`, `Classical.choice`, `Quot.sound`.
 | `RealBridge` | `toReal` bridge and the capstone: `solomonoff_bound_of_dominates` for bundled semimeasures — universality ⇒ completeness, end to end. |
 | `CountableBarrier` | No semimeasure dominates the Dirac path measures of every infinite sequence: **universality is intrinsically countable**, explaining why effectivity is the canonical selection principle. |
 | `MixtureDistance` | Book Ex. 3.11.10 [C23]: two predictors dominating `μ` with constants `c₁, c₂` predict within cumulative squared distance `2(ln(1/c₁)+ln(1/c₂))` of each other. |
-| `OpenProblems` | Formal `Prop`-statements of the sharp questions this framework surfaces (inf-absorption, normalization monotonicity, the Problem 2.3(a) structural surrogate). |
+| `OpenProblems` | Formal `Prop`-statements of the sharp questions this framework surfaces — with a status ledger: **all four original questions are now settled** (Q1 FALSE, Q2 FALSE, Q3 TRUE, Q4 TRUE for an explicit family); `InfAbsorptionPositive` (Q5) is the new frontier. |
 | `ResolvedQuestions` | **Q2 resolved negatively**: normalization is *not* dominance-monotone (`not_normalizeMonotone`, explicit `geoPath` vs uniform counterexample). |
+| `MixtureEscape` | **Q1 resolved negatively** (`not_infAbsorption`): the meet of two mixtures over a countable Dirac-path family is dominance-equivalent to *no* mixture over that family. **Q4 resolved positively** (`dominantNonMixture_fam`): that meet is universal yet non-mixture — a purely order-theoretic Wood–Sunehag–Hutter separation. Plus `inf_domEquiv_mix_of_mem`: families containing their meets and mixtures absorb (escape = non-closure under `⊓`). |
+| `MeetDefect` | **Q3 resolved positively for all semimeasures** (`infDefectBound_holds`), and the sharp identity `two_mul_tsum_defect_inf_eq_tv`: **the meet of two probability measures leaks exactly their total variation distance**. |
+| `Sandwich` | The mixture sandwich `mix (w⊓v) ≤ mix w ⊓ mix v ≤ mix w` and positive absorption results: `infAbsorption_of_bounded_ratio` (bounded weight-ratio) and finite-range families via fiberwise regrouping. |
+| `NormalizeBound` | Completeness bounds survive normalization and meets: `solomonoff_bound_normalize` (the `M_norm` upper bound, verbatim constant — Problem 2.7's upper half), `solomonoff_bound_inf`, and `solomonoff_bound_normalize_inf` (the **consensus predictor** obeys the bound). |
 | `Examples` | Bernoulli environments; end-to-end machine-checked completeness bound for a concrete universal mixture. |
 
 Future work (planned, not yet formalized): `Representation` — Theorem A,
