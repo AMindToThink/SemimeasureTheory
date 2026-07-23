@@ -39,8 +39,15 @@ Main results:
 * `sticky δ hδ z : Semimeasure`, and `sticky_isMeasure`: it is a genuine
   probability measure.
 * `sticky_pos`: everywhere positive for `δ ≠ 0` (Lemma 1 of the proof doc,
-  qualitative form).
+  qualitative form); `sticky_ge`: the quantitative form,
+  `sticky δ hδ z x ≥ δ · 2⁻¹ ^ x.length`.
 * `sticky_zero_eq_diracPath`: the `δ = 0` limit is exactly `diracPath z`.
+* `divergeIndex_eq_none_of_agree`, `divergeIndex_eq_some_of_agree`: transfer
+  lemmas — if two paths agree wherever `divergeIndex` inspects them, its
+  verdict (and hence `stickyFun`) is unchanged; the engine behind Lemma 3.
+* `stickyFun_z_eq_y_of_diverge_le`: Lemma 3 (collapse identity) off the
+  private index — `zPath n`- and `yPath n`-sticky values coincide on any `x`
+  whose first divergence from `zPath n` occurs at or before time `n`.
 * `StickyAbsorption`: the (unproved) formal target of `Q5_STICKY_PROOF.md`.
 -/
 
@@ -123,6 +130,87 @@ theorem divergeIndex_lt_length {z : ℕ → Bool} :
       have hk' : k' < y.length := ih hxy
       injection h with hkk'
       rw [List.length_cons]; omega
+
+/-! ## Part 1b: transferring `divergeIndex` across agreeing paths
+
+The engine behind Lemma 3 (`Q5_STICKY_PROOF.md`): if two paths `z`, `z'` agree
+on all the positions `divergeIndex` actually inspects, the first-divergence
+data of any string against them is identical. `divergeIndex z x`'s "no
+divergence" verdict only inspects positions `< x.length`; its "diverges at
+`k`" verdict only inspects positions `≤ k` (agreement below `k`, disagreement
+at `k`), so a coarser hypothesis (`k` and below) suffices there. -/
+
+/-- If `x` does not diverge from `z`, and `z`, `z'` agree on every position
+`x` inspects (`< x.length`), then `x` does not diverge from `z'` either. -/
+lemma divergeIndex_eq_none_of_agree (z z' : ℕ → Bool) :
+    ∀ (x : List Bool), (∀ i, i < x.length → z i = z' i) →
+      divergeIndex z x = none → divergeIndex z' x = none := by
+  intro x
+  induction x with
+  | nil => intro _ _; rfl
+  | cons b y ih =>
+    intro h hz
+    have hy : ∀ i, i < y.length → z i = z' i := fun i hi => h i (by simp; omega)
+    have heq : z y.length = z' y.length := h y.length (by simp)
+    have hzy : divergeIndex z y = none := by
+      cases hy' : divergeIndex z y with
+      | none => rfl
+      | some k' =>
+        exfalso
+        have hstep : divergeIndex z (b :: y) = some k' := by
+          rw [divergeIndex_cons, hy']; rfl
+        rw [hstep] at hz; exact absurd hz (by simp)
+    have hzy' : divergeIndex z' y = none := ih hy hzy
+    have hstep : divergeIndex z (b :: y) = if z y.length = b then none else some y.length := by
+      rw [divergeIndex_cons, hzy]; simp
+    rw [hstep] at hz
+    have hb : z y.length = b := by
+      by_contra hb'
+      simp [hb'] at hz
+    rw [divergeIndex_cons, hzy']
+    simp [← heq, hb]
+
+/-- If `x` first diverges from `z` at `k`, and `z`, `z'` agree on every
+position `≤ k`, then `x` first diverges from `z'` at the *same* `k`: the
+divergence position only depends on agreement/disagreement at positions up
+to and including the divergence itself, never on later bits. -/
+lemma divergeIndex_eq_some_of_agree (z z' : ℕ → Bool) :
+    ∀ (x : List Bool) (k : ℕ), (∀ i, i ≤ k → z i = z' i) →
+      divergeIndex z x = some k → divergeIndex z' x = some k := by
+  intro x
+  induction x with
+  | nil => intro k _ hz; simp at hz
+  | cons b y ih =>
+    intro k h hz
+    cases hxy : divergeIndex z y with
+    | none =>
+      by_cases hb : z y.length = b
+      · exfalso
+        have hstep : divergeIndex z (b :: y) = none := by
+          rw [divergeIndex_cons, hxy]; simp [hb]
+        rw [hstep] at hz; simp at hz
+      · have hstep : divergeIndex z (b :: y) = some y.length := by
+          rw [divergeIndex_cons, hxy]; simp [hb]
+        rw [hstep] at hz
+        injection hz with hky
+        have hylt : ∀ i, i < y.length → z i = z' i := fun i hi => h i (by omega)
+        have hzy'_none : divergeIndex z' y = none :=
+          divergeIndex_eq_none_of_agree z z' y hylt hxy
+        have heq : z y.length = z' y.length := h y.length (by omega)
+        have hstep' :
+            divergeIndex z' (b :: y) = if z' y.length = b then none else some y.length := by
+          rw [divergeIndex_cons, hzy'_none]; simp
+        rw [hstep', ← heq, if_neg hb, hky]
+    | some k' =>
+      have hstep : divergeIndex z (b :: y) = some k' := by
+        rw [divergeIndex_cons, hxy]; rfl
+      rw [hstep] at hz
+      injection hz with hkk'
+      subst hkk'
+      have hzy' : divergeIndex z' y = some k' := ih k' h hxy
+      have hstep' : divergeIndex z' (b :: y) = some k' := by
+        rw [divergeIndex_cons, hzy']; rfl
+      exact hstep'
 
 /-! ## Part 2: the sticky-path value function -/
 
@@ -261,6 +349,40 @@ theorem sticky_pos (δ : ℝ≥0∞) (hδ0 : δ ≠ 0) (hδ : δ ≤ 2⁻¹) (z 
     rw [stickyFun_of_some hx]
     exact mul_ne_zero (mul_ne_zero (pow_ne_zero _ h1sub) hδ0) (pow_ne_zero _ (by simp))
 
+/-! ## Part 5b: quantitative positivity (Lemma 1 of the proof doc) -/
+
+/-- **Lemma 1 (uniform positivity), quantitative form.** For any nonempty `x`,
+`sticky δ hδ z x ≥ δ · 2⁻¹ ^ x.length`. On-track: `(1-δ)^L ≥ 2⁻¹^L ≥ δ·2⁻¹^L`,
+using `2⁻¹ ≤ 1 - δ` (from `δ ≤ 2⁻¹`) and `δ ≤ 1`. Diverged at `k < L`:
+`(1-δ)^k·δ·2⁻¹^(L-1-k) ≥ 2⁻¹^k·δ·2⁻¹^(L-1-k) = δ·2⁻¹^(L-1) ≥ δ·2⁻¹^L`. -/
+theorem sticky_ge (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (z : ℕ → Bool) (x : List Bool) (hx : x ≠ []) :
+    δ * 2⁻¹ ^ x.length ≤ sticky δ hδ z x := by
+  rw [sticky_apply]
+  have hδ1 : δ ≤ 1 := hδ.trans half_le_one
+  have hδtop : δ ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top hδ1
+  have hhalf_le : (2 : ℝ≥0∞)⁻¹ ≤ 1 - δ := by
+    refine ENNReal.le_sub_of_add_le_left hδtop ?_
+    calc δ + 2⁻¹ ≤ 2⁻¹ + 2⁻¹ := add_le_add_left hδ _
+      _ = 1 := by rw [← two_mul, ENNReal.mul_inv_cancel (by simp) (by simp)]
+  cases hxdiv : divergeIndex z x with
+  | none =>
+    rw [stickyFun_of_none hxdiv]
+    calc δ * 2⁻¹ ^ x.length
+        ≤ 1 * 2⁻¹ ^ x.length := mul_le_mul_left hδ1 _
+      _ = 2⁻¹ ^ x.length := one_mul _
+      _ ≤ (1 - δ) ^ x.length := pow_le_pow_left' hhalf_le x.length
+  | some k =>
+    rw [stickyFun_of_some hxdiv]
+    have hk : k < x.length := divergeIndex_lt_length hxdiv
+    have hexp : k + (x.length - 1 - k) = x.length - 1 := by omega
+    calc δ * 2⁻¹ ^ x.length
+        ≤ δ * 2⁻¹ ^ (x.length - 1) :=
+          mul_le_mul_right (pow_le_pow_right_of_le_one' half_le_one (by omega)) δ
+      _ = δ * (2⁻¹ ^ k * 2⁻¹ ^ (x.length - 1 - k)) := by rw [← pow_add, hexp]
+      _ = (2⁻¹ ^ k * δ) * 2⁻¹ ^ (x.length - 1 - k) := by ring
+      _ ≤ ((1 - δ) ^ k * δ) * 2⁻¹ ^ (x.length - 1 - k) :=
+          mul_le_mul_left (mul_le_mul_left (pow_le_pow_left' hhalf_le k) δ) _
+
 /-! ## Part 6: the `δ = 0` limit is exactly the Dirac path measure -/
 
 /-- **The `δ = 0` limit of the sticky family is exactly `diracPath z`**: this
@@ -287,6 +409,43 @@ theorem sticky_zero_eq_diracPath (z : ℕ → Bool) :
 
 /-! ## Part 7: the open target — sticky absorption -/
 
+/-- Local analogue of `MixtureEscape.zPath`: the path `0ⁿ 1 0^ω` (time order),
+i.e. `true` at time `n`, `false` elsewhere. -/
+def zPath (n : ℕ) : ℕ → Bool := fun i => decide (i = n)
+
+/-- Local analogue of `MixtureEscape.yPath`: the path `0ⁿ 1^ω` (time order),
+i.e. `false` before time `n`, `true` from time `n` onward. -/
+def yPath (n : ℕ) : ℕ → Bool := fun i => decide (n ≤ i)
+
+/-- `zPath n` and `yPath n` agree at every time `i ≤ n`: both are `true` iff
+`i = n` (for `yPath`, `n ≤ i` together with `i ≤ n` forces `i = n`). They
+differ only strictly after time `n`. This is the "shared prefix" fact behind
+Lemma 3's collapse identity. -/
+lemma zPath_eq_yPath_of_le (n i : ℕ) (hi : i ≤ n) : zPath n i = yPath n i := by
+  simp only [zPath, yPath]
+  by_cases h : i = n
+  · simp [h]
+  · have hni : ¬ n ≤ i := by omega
+    simp [h, hni]
+
+/-- **Lemma 3 (collapse identity), the private-index-`k ≤ n` case.** If `x`
+first diverges from `zPath n` at some `k ≤ n`, then (since `zPath n` and
+`yPath n` agree on all positions `≤ n ⊇ {0,…,k}`, `divergeIndex_eq_some_of_agree`)
+`x` first diverges from `yPath n` at the *same* `k`, so `stickyFun` — which
+depends only on `divergeIndex` and `x.length` — agrees for the two paths.
+This is exactly the "`n ≠ p`" branch of Lemma 3 in `Q5_STICKY_PROOF.md`: off
+the private index, the two components of the sticky family coincide
+pointwise, not just up to a bound. -/
+theorem stickyFun_z_eq_y_of_diverge_le (δ : ℝ≥0∞) (n : ℕ) (x : List Bool)
+    (hz : ∃ k, divergeIndex (zPath n) x = some k ∧ k ≤ n) :
+    stickyFun δ (zPath n) x = stickyFun δ (yPath n) x := by
+  obtain ⟨k, hk, hkn⟩ := hz
+  have hagree : ∀ i, i ≤ k → zPath n i = yPath n i :=
+    fun i hi => zPath_eq_yPath_of_le n i (hi.trans hkn)
+  have hy : divergeIndex (yPath n) x = some k :=
+    divergeIndex_eq_some_of_agree (zPath n) (yPath n) x k hagree hk
+  rw [stickyFun_of_some hk, stickyFun_of_some hy]
+
 /-- The "private" weight `a_n = 2^{-(n+2)}`, exactly as in `MixtureEscape.wa`. -/
 noncomputable def stickyAWeight (n : ℕ) : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹ ^ (n + 2)
 
@@ -299,8 +458,7 @@ noncomputable def stickyEWeight (n : ℕ) : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹ 
 `MixtureEscape.zPath`/`MixtureEscape.yPath`), each softened by `sticky δ hδ`.
 `δ = 0` recovers `MixtureEscape.Fam` exactly (`sticky_zero_eq_diracPath`). -/
 noncomputable def stickyFam (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) : ℕ → Semimeasure := fun i =>
-  if i % 2 = 0 then sticky δ hδ (fun t => decide (t = i / 2))
-  else sticky δ hδ (fun t => decide (i / 2 ≤ t))
+  if i % 2 = 0 then sticky δ hδ (zPath (i / 2)) else sticky δ hδ (yPath (i / 2))
 
 /-- Crossed weight `W`: "private" weight `a_n` on the even (`zPath`) slot,
 "shared" weight `e_n` on the odd (`yPath`) slot. -/
