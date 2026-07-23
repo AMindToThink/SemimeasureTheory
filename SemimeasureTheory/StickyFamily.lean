@@ -890,4 +890,76 @@ theorem xi_eq_m_add_min (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (hW : ∑' i, st
   rw [inf_apply, stickyW_eq_m_add δ hδ hW hM x, stickyV_eq_m_add δ hδ hV hM x,
     min_add_add_left]
 
+/-- `stickyFam`'s even slots are the `zPath` sticky measures. -/
+lemma stickyFam_even (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (n : ℕ) (x : List Bool) :
+    stickyFam δ hδ (2 * n) x = sticky δ hδ (zPath n) x := by
+  have h1 : (2 * n) % 2 = 0 := by omega
+  have h2 : (2 * n) / 2 = n := by omega
+  show (if (2 * n) % 2 = 0 then sticky δ hδ (zPath ((2 * n) / 2))
+        else sticky δ hδ (yPath ((2 * n) / 2))) x = sticky δ hδ (zPath n) x
+  rw [if_pos h1, h2]
+
+/-- `stickyFam`'s odd slots are the `yPath` sticky measures. -/
+lemma stickyFam_odd (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (n : ℕ) (x : List Bool) :
+    stickyFam δ hδ (2 * n + 1) x = sticky δ hδ (yPath n) x := by
+  have h2 : (2 * n + 1) / 2 = n := by omega
+  show (if (2 * n + 1) % 2 = 0 then sticky δ hδ (zPath ((2 * n + 1) / 2))
+        else sticky δ hδ (yPath ((2 * n + 1) / 2))) x = sticky δ hδ (yPath n) x
+  rw [if_neg (by omega), h2]
+
+/-- `(c * a) ⊓ (c * b) = c * (a ⊓ b)`: scalar multiplication distributes over
+`⊓` in `ℝ≥0∞` (proved directly by cases on which of `a`, `b` is smaller). -/
+lemma mul_inf_eq (c a b : ℝ≥0∞) : c * a ⊓ c * b = c * (a ⊓ b) := by
+  rcases le_total a b with h | h
+  · rw [min_eq_left h, min_eq_left (mul_le_mul_left' h c)]
+  · rw [min_eq_right h, min_eq_right (mul_le_mul_left' h c)]
+
+/-- **Lemma 5, final step: splitting the excess `min` at the private index.**
+`stickySA ⊓ stickySB` is the common tail `T` (the excess-weighted sticky mass
+away from the private index `p`, where `zPath`/`yPath` already agree by
+`stickyFun_z_eq_y_off_private`) plus the excess weight at `p` times the *min*
+of the two `p`-components — the one place `zPath p`, `yPath p` can genuinely
+differ. -/
+theorem min_excess_split (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (x : List Bool) (p : ℕ)
+    (hp : privateIdx x = some p) :
+    stickySA δ hδ x ⊓ stickySB δ hδ x
+      = (∑' n, if n = p then 0 else (stickyAWeight n - stickyEWeight n) * sticky δ hδ (zPath n) x)
+        + (stickyAWeight p - stickyEWeight p)
+            * (sticky δ hδ (zPath p) x ⊓ sticky δ hδ (yPath p) x) := by
+  have hTeq : ∀ n, n ≠ p →
+      (stickyAWeight n - stickyEWeight n) * sticky δ hδ (zPath n) x
+        = (stickyAWeight n - stickyEWeight n) * sticky δ hδ (yPath n) x := by
+    intro n hn
+    have hnp : privateIdx x ≠ some n := by
+      rw [hp]; intro hcon; exact hn (Option.some_inj.mp hcon).symm
+    have hz := stickyFun_z_eq_y_off_private δ n x hnp
+    rw [sticky_apply, sticky_apply, hz]
+  have hSA : stickySA δ hδ x
+      = (stickyAWeight p - stickyEWeight p) * sticky δ hδ (zPath p) x
+        + ∑' n, if n = p then 0 else (stickyAWeight n - stickyEWeight n) * sticky δ hδ (zPath n) x := by
+    show (∑' n, (stickyAWeight n - stickyEWeight n) * stickyFam δ hδ (2 * n) x) = _
+    simp only [stickyFam_even]
+    simpa using ENNReal.tsum_eq_add_tsum_ite
+      (f := fun n => (stickyAWeight n - stickyEWeight n) * sticky δ hδ (zPath n) x) p
+  have hSB : stickySB δ hδ x
+      = (stickyAWeight p - stickyEWeight p) * sticky δ hδ (yPath p) x
+        + ∑' n, if n = p then 0 else (stickyAWeight n - stickyEWeight n) * sticky δ hδ (zPath n) x := by
+    have hSB0 : stickySB δ hδ x
+        = (stickyAWeight p - stickyEWeight p) * sticky δ hδ (yPath p) x
+          + ∑' n, if n = p then 0 else (stickyAWeight n - stickyEWeight n) * sticky δ hδ (yPath n) x := by
+      show (∑' n, (stickyAWeight n - stickyEWeight n) * stickyFam δ hδ (2 * n + 1) x) = _
+      simp only [stickyFam_odd]
+      simpa using ENNReal.tsum_eq_add_tsum_ite
+        (f := fun n => (stickyAWeight n - stickyEWeight n) * sticky δ hδ (yPath n) x) p
+    rw [hSB0]
+    congr 1
+    refine tsum_congr fun n => ?_
+    by_cases hn : n = p
+    · simp [hn]
+    · simp only [hn, if_neg, if_false]
+      exact (hTeq n hn).symm
+  rw [hSA, hSB, add_comm ((stickyAWeight p - stickyEWeight p) * sticky δ hδ (zPath p) x),
+    add_comm ((stickyAWeight p - stickyEWeight p) * sticky δ hδ (yPath p) x), min_add_add_left,
+    mul_inf_eq]
+
 end Semimeasure
