@@ -36,12 +36,13 @@ analytic results depend only on `propext`, `Classical.choice`, `Quot.sound`.
 | `Sandwich` | The mixture sandwich `mix (w⊓v) ≤ mix w ⊓ mix v ≤ mix w` and positive absorption results: `infAbsorption_of_bounded_ratio` (bounded weight-ratio) and finite-range families via fiberwise regrouping. |
 | `NormalizeBound` | Completeness bounds survive normalization and meets: `solomonoff_bound_normalize` (the `M_norm` upper bound, verbatim constant — Problem 2.7's upper half), `solomonoff_bound_inf`, and `solomonoff_bound_normalize_inf` (the **consensus predictor** obeys the bound). |
 | `Examples` | Bernoulli environments; end-to-end machine-checked completeness bound for a concrete universal mixture. |
+| `Representation` | **Theorem A**: semimeasures ARE sub-probability measures on the completed sequence space `2^≤ω`, built by Ionescu–Tulcea (`Kernel.traj`) with an absorbing death state — cylinder mass = `ν x`, total mass = root mass, **atoms at finite points = halting defects** (`repMeasure_point`), measures = atomless representations. Believed first machine-checking of the Zvonkin–Levin representation. |
+| `CantorMeasure` | The measure-restricted construction on Cantor space: `cantorMeasure_pathCyl` (`P_μ⟦x⟧ = μ x`), projective-limit uniqueness, and the μ-relative martingale scaffold toward qualitative Solomonoff (the dominance-ratio process is adapted, integrable, and satisfies the one-step supermartingale set-integral inequality on cylinders). |
 
-Future work (planned, not yet formalized): `Representation` — Theorem A,
-semimeasures = sub-probability Borel measures on `2^≤ω` with the defect as
-halting atom (construction plan in `../semimeasure-research/docs/HANDOFF.md`);
-μ-relative martingale convergence (qualitative Solomonoff, on-sequence
-a.s. ratio convergence).
+Future work: bundle the ratio process into `MeasureTheory.Supermartingale`
+and derive a.s. ratio convergence (qualitative Solomonoff); package the
+representation as a bijection on the coherent subtype; Martin-Löf tests
+toward the faithful Problem 2.3(a).
 
 ## Convention
 
