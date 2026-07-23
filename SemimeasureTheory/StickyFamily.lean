@@ -53,6 +53,7 @@ Main results:
 
 import SemimeasureTheory.OpenProblems
 import SemimeasureTheory.CountableBarrier
+import SemimeasureTheory.MixtureEscape
 
 open scoped ENNReal
 
@@ -409,13 +410,9 @@ theorem sticky_zero_eq_diracPath (z : ℕ → Bool) :
 
 /-! ## Part 7: the open target — sticky absorption -/
 
-/-- Local analogue of `MixtureEscape.zPath`: the path `0ⁿ 1 0^ω` (time order),
-i.e. `true` at time `n`, `false` elsewhere. -/
-def zPath (n : ℕ) : ℕ → Bool := fun i => decide (i = n)
-
-/-- Local analogue of `MixtureEscape.yPath`: the path `0ⁿ 1^ω` (time order),
-i.e. `false` before time `n`, `true` from time `n` onward. -/
-def yPath (n : ℕ) : ℕ → Bool := fun i => decide (n ≤ i)
+/- The paths `zPath n = 0ⁿ 1 0^ω` and `yPath n = 0ⁿ 1^ω` are shared with
+`MixtureEscape.lean` (imported above) — the sticky family softens exactly
+the escape family's paths. -/
 
 /-- `zPath n` and `yPath n` agree at every time `i ≤ n`: both are `true` iff
 `i = n` (for `yPath`, `n ≤ i` together with `i ≤ n` forces `i = n`). They
