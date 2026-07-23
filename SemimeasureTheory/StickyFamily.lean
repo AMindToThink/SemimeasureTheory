@@ -48,6 +48,13 @@ Main results:
 * `stickyFun_z_eq_y_of_diverge_le`: Lemma 3 (collapse identity) off the
   private index — `zPath n`- and `yPath n`-sticky values coincide on any `x`
   whose first divergence from `zPath n` occurs at or before time `n`.
+* `stickyFun_diverged_le`, `stickyFun_diverged_le_prefix`: monotonicity of
+  diverged sticky values (later divergence / on-path dominates), the engine
+  behind Lemma 4.
+* `divergeIndex_some_le_of_disagree`, `min_sticky_private`: Lemma 4 — the
+  closed form of `min(A_p, B_p)` at the private index `p`, for strings deep
+  enough (`p + 1 < x.length`) that both components' divergence (if any) is
+  confined to time `≥ p + 1`.
 * `StickyAbsorption`: the (unproved) formal target of `Q5_STICKY_PROOF.md`.
 -/
 
@@ -304,6 +311,16 @@ theorem stickyFun_cons_add (δ : ℝ≥0∞) (hδ : δ ≤ 1) (z : ℕ → Bool)
 /-- `2⁻¹ ≤ 1` in `ℝ≥0∞`, used repeatedly to descend from `δ ≤ 2⁻¹` to `δ ≤ 1`. -/
 lemma half_le_one : (2 : ℝ≥0∞)⁻¹ ≤ 1 := by rw [ENNReal.inv_le_one]; norm_num
 
+/-- `2⁻¹ ≤ 1 - δ` whenever `δ ≤ 2⁻¹`: the on-track "follow" weight `1 - δ`
+never falls below the off-track fair-coin weight `2⁻¹`. Used throughout the
+quantitative comparisons (Lemma 1, Lemma 4). -/
+lemma half_le_one_sub (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) : (2 : ℝ≥0∞)⁻¹ ≤ 1 - δ := by
+  have hδ1 : δ ≤ 1 := hδ.trans half_le_one
+  have hδtop : δ ≠ ∞ := ne_top_of_le_ne_top ENNReal.one_ne_top hδ1
+  refine ENNReal.le_sub_of_add_le_left hδtop ?_
+  calc δ + 2⁻¹ ≤ 2⁻¹ + 2⁻¹ := add_le_add_left hδ _
+    _ = 1 := by rw [← two_mul, ENNReal.mul_inv_cancel (by simp) (by simp)]
+
 /-- The sticky-path semimeasure at stickiness `δ ≤ 2⁻¹` following path `z`. -/
 noncomputable def sticky (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (z : ℕ → Bool) : Semimeasure where
   toFun := stickyFun δ z
@@ -384,6 +401,53 @@ theorem sticky_ge (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (z : ℕ → Bool) (x 
       _ ≤ ((1 - δ) ^ k * δ) * 2⁻¹ ^ (x.length - 1 - k) :=
           mul_le_mul_left (mul_le_mul_left (pow_le_pow_left' hhalf_le k) δ) _
 
+/-! ## Part 5c: monotonicity of diverged sticky values (Lemma 4 engine)
+
+The two comparisons that make Lemma 4's closed form for `min(A_p, B_p)`
+provable: among diverged values at the *same* string, a *later* divergence
+means *more* mass (the fair-coin tail is shorter and the on-track run is
+longer, both of which help since `1 - δ ≥ 2⁻¹`); and a diverged value is
+always dominated by the corresponding on-path value. -/
+
+/-- **Step A (i).** Among diverged sticky values of the *same* string `x`,
+later divergence dominates earlier divergence: `k ≤ k'` gives
+`stickyFun δ z x ≤ stickyFun δ z' x`. -/
+lemma stickyFun_diverged_le (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (z : ℕ → Bool) (x : List Bool)
+    {k : ℕ} (hk : divergeIndex z x = some k) (z' : ℕ → Bool) {k' : ℕ}
+    (hk' : divergeIndex z' x = some k') (hkk : k ≤ k') :
+    stickyFun δ z x ≤ stickyFun δ z' x := by
+  have hL : k' < x.length := divergeIndex_lt_length hk'
+  have hhalf_le : (2 : ℝ≥0∞)⁻¹ ≤ 1 - δ := half_le_one_sub δ hδ
+  obtain ⟨d, hd⟩ := Nat.exists_eq_add_of_le hkk
+  subst hd
+  have hexp : x.length - 1 - k = (x.length - 1 - (k + d)) + d := by omega
+  rw [stickyFun_of_some hk, stickyFun_of_some hk', hexp, pow_add]
+  calc (1 - δ) ^ k * δ * (2⁻¹ ^ (x.length - 1 - (k + d)) * 2⁻¹ ^ d)
+      = ((1 - δ) ^ k * δ * 2⁻¹ ^ (x.length - 1 - (k + d))) * 2⁻¹ ^ d := by ring
+    _ ≤ ((1 - δ) ^ k * δ * 2⁻¹ ^ (x.length - 1 - (k + d))) * (1 - δ) ^ d :=
+        mul_le_mul_right (pow_le_pow_left' hhalf_le d) _
+    _ = (1 - δ) ^ (k + d) * δ * 2⁻¹ ^ (x.length - 1 - (k + d)) := by ring
+
+/-- **Step A (ii).** A diverged sticky value is always dominated by the
+on-path value of any other path (of the same string `x`): the on-path run
+`(1-δ)^L` beats the diverged value `(1-δ)^k·δ·2⁻¹^(L-1-k)` for every `k < L`. -/
+lemma stickyFun_diverged_le_prefix (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (z : ℕ → Bool) (x : List Bool)
+    {k : ℕ} (hk : divergeIndex z x = some k) (z' : ℕ → Bool) (hk' : divergeIndex z' x = none) :
+    stickyFun δ z x ≤ stickyFun δ z' x := by
+  have hkL : k < x.length := divergeIndex_lt_length hk
+  have hhalf_le : (2 : ℝ≥0∞)⁻¹ ≤ 1 - δ := half_le_one_sub δ hδ
+  have hδle : δ ≤ 1 - δ := hδ.trans hhalf_le
+  obtain ⟨m, hm⟩ : ∃ m, x.length = k + 1 + m := ⟨x.length - k - 1, by omega⟩
+  rw [stickyFun_of_some hk, stickyFun_of_none hk', hm]
+  have hexp : k + 1 + m - 1 - k = m := by omega
+  rw [hexp, pow_add, pow_add, pow_one]
+  have hmono : δ * 2⁻¹ ^ m ≤ (1 - δ) * (1 - δ) ^ m :=
+    mul_le_mul' hδle (pow_le_pow_left' hhalf_le _)
+  calc (1 - δ) ^ k * δ * 2⁻¹ ^ m
+      = (1 - δ) ^ k * (δ * 2⁻¹ ^ m) := by ring
+    _ ≤ (1 - δ) ^ k * ((1 - δ) * (1 - δ) ^ m) := mul_le_mul_right hmono _
+    _ = (1 - δ) ^ k * (1 - δ) * (1 - δ) ^ m := by ring
+
 /-! ## Part 6: the `δ = 0` limit is exactly the Dirac path measure -/
 
 /-- **The `δ = 0` limit of the sticky family is exactly `diracPath z`**: this
@@ -442,6 +506,98 @@ theorem stickyFun_z_eq_y_of_diverge_le (δ : ℝ≥0∞) (n : ℕ) (x : List Boo
   have hy : divergeIndex (yPath n) x = some k :=
     divergeIndex_eq_some_of_agree (zPath n) (yPath n) x k hagree hk
   rw [stickyFun_of_some hk, stickyFun_of_some hy]
+
+/-- If two paths `z`, `z'` actually disagree at some inspected time `j`, then
+*at least one* of them has a divergence at position `≤ j`: a fixed head bit
+`b` can match at most one of two disagreeing values, so whichever of `z j`,
+`z' j` it fails to match already witnesses (or is dominated by an earlier
+witness of) a divergence `≤ j`. The engine behind Lemma 3's "private index"
+bookkeeping. -/
+lemma divergeIndex_some_le_of_disagree (z z' : ℕ → Bool) :
+    ∀ (x : List Bool) (j : ℕ), j < x.length → z j ≠ z' j →
+      (∃ k, k ≤ j ∧ divergeIndex z x = some k) ∨ (∃ k, k ≤ j ∧ divergeIndex z' x = some k) := by
+  intro x
+  induction x with
+  | nil => intro j hj _; simp at hj
+  | cons b y ih =>
+    intro j hj hne
+    rw [List.length_cons] at hj
+    by_cases hjy : j < y.length
+    · obtain ⟨k, hk, hzk⟩ | ⟨k, hk, hzk⟩ := ih j hjy hne
+      · exact Or.inl ⟨k, hk, by rw [divergeIndex_cons, hzk]; rfl⟩
+      · exact Or.inr ⟨k, hk, by rw [divergeIndex_cons, hzk]; rfl⟩
+    · have hjeq : j = y.length := by omega
+      subst hjeq
+      by_cases hb : z y.length = b
+      · have hb' : z' y.length ≠ b := fun hcon => hne (hb.trans hcon.symm)
+        refine Or.inr ?_
+        cases hzy' : divergeIndex z' y with
+        | none => exact ⟨y.length, le_refl _, by rw [divergeIndex_cons, hzy']; simp [hb']⟩
+        | some k' =>
+          exact ⟨k', (divergeIndex_lt_length hzy').le, by rw [divergeIndex_cons, hzy']; rfl⟩
+      · refine Or.inl ?_
+        cases hzy : divergeIndex z y with
+        | none => exact ⟨y.length, le_refl _, by rw [divergeIndex_cons, hzy]; simp [hb]⟩
+        | some k' =>
+          exact ⟨k', (divergeIndex_lt_length hzy).le, by rw [divergeIndex_cons, hzy]; rfl⟩
+
+/-- `zPath p` and `yPath p` disagree at time `p + 1`: `zPath p` wants `false`
+there (its unique `1`-bit was already spent at time `p`), `yPath p` wants
+`true` (its permanent switch-over already happened). -/
+lemma zPath_ne_yPath_succ (p : ℕ) : zPath p (p + 1) ≠ yPath p (p + 1) := by
+  have h1 : zPath p (p + 1) = false := by
+    simp only [zPath, decide_eq_false_iff_not]; omega
+  have h2 : yPath p (p + 1) = true := by
+    simp only [yPath, decide_eq_true_eq]; omega
+  rw [h1, h2]; decide
+
+/-- **Lemma 4 (private-index min closed form).** For a string `x` deep enough
+(`p + 1 < x.length`) whose divergence from *both* `zPath p` and `yPath p`
+(if any) is confined to time `≥ p + 1`, the meet of the two sticky values is
+*exactly* the diverged-at-`p+1` closed form. Proof: `zPath p`, `yPath p`
+disagree at time `p + 1 < x.length` (`zPath_ne_yPath_succ`), so by
+`divergeIndex_some_le_of_disagree` at least one of them has a divergence
+`≤ p + 1`; combined with the hypotheses forcing `≥ p + 1`, that one's
+divergence is *exactly* `p + 1`, giving its `stickyFun` value exactly the
+claimed closed form. The other value dominates it (Step A), so the meet is
+this common lower value. -/
+theorem min_sticky_private (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (p : ℕ) (x : List Bool)
+    (hdeep : p + 1 < x.length)
+    (hz : ∀ k, divergeIndex (zPath p) x = some k → p + 1 ≤ k)
+    (hy : ∀ k, divergeIndex (yPath p) x = some k → p + 1 ≤ k) :
+    stickyFun δ (zPath p) x ⊓ stickyFun δ (yPath p) x
+      = (1 - δ) ^ (p + 1) * δ * 2⁻¹ ^ (x.length - p - 2) := by
+  have hne : zPath p (p + 1) ≠ yPath p (p + 1) := zPath_ne_yPath_succ p
+  rcases divergeIndex_some_le_of_disagree (zPath p) (yPath p) x (p + 1) hdeep hne with
+    ⟨k, hk_le, hk_eq⟩ | ⟨k, hk_le, hk_eq⟩
+  · have hkeq : k = p + 1 := le_antisymm hk_le (hz k hk_eq)
+    subst hkeq
+    have hexp : x.length - 1 - (p + 1) = x.length - p - 2 := by omega
+    have hzval :
+        stickyFun δ (zPath p) x = (1 - δ) ^ (p + 1) * δ * 2⁻¹ ^ (x.length - p - 2) := by
+      rw [stickyFun_of_some hk_eq, hexp]
+    have hyge :
+        (1 - δ) ^ (p + 1) * δ * 2⁻¹ ^ (x.length - p - 2) ≤ stickyFun δ (yPath p) x := by
+      rw [← hzval]
+      cases hyv : divergeIndex (yPath p) x with
+      | none => exact stickyFun_diverged_le_prefix δ hδ (zPath p) x hk_eq (yPath p) hyv
+      | some k' => exact stickyFun_diverged_le δ hδ (zPath p) x hk_eq (yPath p) hyv (hy k' hyv)
+    rw [hzval]
+    exact inf_eq_left.mpr hyge
+  · have hkeq : k = p + 1 := le_antisymm hk_le (hy k hk_eq)
+    subst hkeq
+    have hexp : x.length - 1 - (p + 1) = x.length - p - 2 := by omega
+    have hyval :
+        stickyFun δ (yPath p) x = (1 - δ) ^ (p + 1) * δ * 2⁻¹ ^ (x.length - p - 2) := by
+      rw [stickyFun_of_some hk_eq, hexp]
+    have hzge :
+        (1 - δ) ^ (p + 1) * δ * 2⁻¹ ^ (x.length - p - 2) ≤ stickyFun δ (zPath p) x := by
+      rw [← hyval]
+      cases hzv : divergeIndex (zPath p) x with
+      | none => exact stickyFun_diverged_le_prefix δ hδ (yPath p) x hk_eq (zPath p) hzv
+      | some k' => exact stickyFun_diverged_le δ hδ (yPath p) x hk_eq (zPath p) hzv (hz k' hzv)
+    rw [hyval]
+    exact inf_eq_right.mpr hzge
 
 /-- The "private" weight `a_n = 2^{-(n+2)}`, exactly as in `MixtureEscape.wa`. -/
 noncomputable def stickyAWeight (n : ℕ) : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹ ^ (n + 2)
