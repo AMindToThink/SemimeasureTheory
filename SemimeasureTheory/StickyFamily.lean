@@ -962,4 +962,26 @@ theorem min_excess_split (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (x : List Bool)
     add_comm ((stickyAWeight p - stickyEWeight p) * sticky δ hδ (yPath p) x), min_add_add_left,
     mul_inf_eq]
 
+/-! ## Part 10: series bounds feeding Lemmas 6-8 -/
+
+/-- `∑' n, (1-δ)^n = δ⁻¹` for `δ ∈ (0,1]`: the geometric series with ratio
+`1 - δ`, using `1 - (1 - δ) = δ`. -/
+theorem tsum_one_sub_pow (δ : ℝ≥0∞) (hδ0 : δ ≠ 0) (hδ : δ ≤ 1) :
+    ∑' n, (1 - δ) ^ n = δ⁻¹ := by
+  rw [ENNReal.tsum_geometric, ENNReal.sub_sub_cancel ENNReal.one_ne_top hδ]
+
+/-- The geometric tail of `stickyAWeight`: `∑_{n} a_{n+j+1} = a_j`. -/
+lemma tsum_stickyAWeight_tail (j : ℕ) :
+    ∑' n, stickyAWeight (n + j + 1) = stickyAWeight j := by
+  have h : ∑' n : ℕ, stickyAWeight (n + j + 1)
+      = (2⁻¹ : ℝ≥0∞) ^ (j + 3) * ∑' n : ℕ, (2⁻¹ : ℝ≥0∞) ^ n := by
+    rw [← ENNReal.tsum_mul_left]
+    refine tsum_congr fun n => ?_
+    unfold stickyAWeight
+    rw [show n + j + 1 + 2 = (j + 3) + n from by omega, pow_add]
+  rw [h, ENNReal.tsum_geometric_two]
+  unfold stickyAWeight
+  rw [show j + 3 = (j + 2) + 1 from by omega, pow_succ, mul_assoc,
+    ENNReal.inv_mul_cancel (by simp) (by simp), mul_one]
+
 end Semimeasure
