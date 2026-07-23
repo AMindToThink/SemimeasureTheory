@@ -18,13 +18,19 @@ Main results:
 * `cantorMeasure_pathCyl` — the defining property: `cantorMeasure μ (pathCyl x) = μ x`.
 * `cantorMeasure_unique` — two probability measures agreeing on all cylinders agree
   everywhere (uniqueness of the construction).
-* `ratio_setIntegral_le` — the one-step set-integral inequality, on cylinder atoms,
-  for the Solomonoff dominance ratio `ratio ρ μ`: the exact hypothesis pattern of
-  mathlib's `MeasureTheory.supermartingale_of_setIntegral_succ_le` characterization
-  lemma, together with its adaptedness (`ratio_stronglyAdapted`) and integrability
-  (`ratio_integrable`).  See that lemma's docstring for the precise remaining gap
-  (extending from atoms to arbitrary measurable sets) before bundling into a
-  `MeasureTheory.Supermartingale`.
+* `ratio_setIntegral_le` — the one-step set-integral inequality on cylinder atoms for
+  the Solomonoff dominance ratio `ratio ρ μ`, together with its adaptedness
+  (`ratio_stronglyAdapted`) and integrability (`ratio_integrable`).
+* `ratio_supermartingale` — the atom-level inequality bundled, via
+  `MeasureTheory.supermartingale_of_setIntegral_succ_le` and a finite-additivity
+  argument over the finite history space (`ratio_succ_setIntegral_le`), into a
+  genuine `MeasureTheory.Supermartingale`.  **Note the index shift**: the bundled
+  process is `fun n ↦ ratio ρ μ (n + 1)`, not `ratio ρ μ` itself — see that theorem's
+  docstring for why the unshifted statement is provably false.
+* `ratio_ae_tendsto` — a.s. convergence of `ratio ρ μ n z` as `n → ∞` (via mathlib's
+  martingale convergence theorem, negated from `Submartingale.exists_ae_tendsto_of_bdd`).
+* `ratio_liminf_pos_of_dominates` — **qualitative Solomonoff completeness**: if `ρ`
+  dominates `μ`, the a.s. limit of the ratio is strictly positive.
 -/
 
 import SemimeasureTheory.Normalization
@@ -718,5 +724,219 @@ theorem ratio_setIntegral_le (ρ μ : Semimeasure) (hm : Semimeasure.IsMeasure �
   calc (ρ (false :: x)).toReal + (ρ (true :: x)).toReal
       = (ρ (false :: x) + ρ (true :: x)).toReal := (ENNReal.toReal_add (ρ.ne_top _) (ρ.ne_top _)).symm
     _ ≤ (ρ x).toReal := ENNReal.toReal_mono (ρ.ne_top x) hsum
+
+/-! ## Layer M3: the bundled supermartingale and its a.s. convergence
+
+**The index shift.** `Filtration.piLE n` carries the information of coordinates
+`Iic n = {0, …, n}`, i.e. `n + 1` observed bits.  `ratio ρ μ n`, on the other hand,
+depends on `prefixList z n`, i.e. exactly `n` observed bits (coordinates `Iio n`).
+So the process that is *tightly* adapted to `piLE n` is not `ratio ρ μ n` itself but
+`ratio ρ μ (n + 1)` (`ratio_succ_stronglyMeasurable`).  Concretely, the literal
+statement `Supermartingale (ratio ρ μ) Filtration.piLE (cantorMeasure μ)` is **false**:
+it would force the pointwise (not merely averaged) inequality `ratio ρ μ (n+1) z ≤
+ratio ρ μ n z` for every single cylinder atom `pathCyl (b :: y)` — e.g. with `ρ y = μ y
+= 1`, `μ (false :: y) = μ (true :: y) = 1/2` (a fair coin) and `ρ (false :: y) = 0.9`,
+`ρ (true :: y) = 0.05` (superadditive: `0.9 + 0.05 ≤ 1`), the ratio at `false :: y` is
+`0.9 / 0.5 = 1.8 > 1 = ` the ratio at `y`.  The supermartingale property is an
+*averaging* statement (`ratio_setIntegral_le`, which sums over *both* children of `y`)
+and only becomes a pointwise-adapted statement once the process is shifted by one
+step relative to `piLE`.  We therefore bundle `fun n ↦ ratio ρ μ (n + 1)`. -/
+
+/-- `(frestrictLe n) ⁻¹' {h}` is exactly the cylinder of the history string of `h`
+(the singleton-preimage form of `pathCyl_eq_frestrictLe_preimage`, stated directly
+from `isPrefixOf_histString_iff` without needing a length hypothesis on the string). -/
+lemma pathCyl_histString_eq_preimage (n : ℕ) (h : Hist n) :
+    pathCyl (histString n h) = (frestrictLe n) ⁻¹' ({h} : Set (Hist n)) := by
+  ext z
+  simpa [pathCyl] using isPrefixOf_histString_iff n h z
+
+/-- **Tight adaptedness**: `ratio ρ μ (n + 1)` — which uses exactly the `Iic n`
+coordinates — is measurable with respect to `piLE n` (sharper than
+`ratio_stronglyMeasurable ρ μ (n + 1) : StronglyMeasurable[piLE (n+1)] _`, which only
+records adaptedness one filtration-step later). -/
+lemma ratio_succ_stronglyMeasurable (ρ μ : Semimeasure) (n : ℕ) :
+    StronglyMeasurable[Filtration.piLE (X := CState) n] (ratio ρ μ (n + 1)) := by
+  rw [Filtration.piLE_eq_comap_frestrictLe]
+  have hfact : ratio ρ μ (n + 1) =
+      (fun h : Hist n => (ρ (histString n h)).toReal / (μ (histString n h)).toReal) ∘
+        frestrictLe n := by
+    funext z
+    simp only [ratio, Function.comp_apply, ← histString_frestrictLe]
+  rw [hfact]
+  exact ((measurable_of_countable _).comp (comap_measurable (frestrictLe n))).stronglyMeasurable
+
+/-- **The one-step set-integral inequality, on *every* `MeasurableSet[piLE i]` set**
+(not just cylinder atoms): an arbitrary such `s` is `(frestrictLe i) ⁻¹' S` for some
+`S : Set (Hist i)` (`MeasurableSpace.measurableSet_comap`), and since `Hist i` is
+finite, `S` is a finite union of singletons, each pulling back to a cylinder atom
+(`pathCyl_histString_eq_preimage`); summing `ratio_setIntegral_le` over that finite
+disjoint partition (`MeasureTheory.integral_biUnion_finset`) closes the gap flagged
+in `ratio_setIntegral_le`. -/
+lemma ratio_succ_setIntegral_le (ρ μ : Semimeasure) (hm : Semimeasure.IsMeasure μ)
+    (hr : μ [] = 1) (hpos : ∀ x, μ x ≠ 0) (i : ℕ) (s : Set (ℕ → Bool))
+    (hs : MeasurableSet[Filtration.piLE (X := CState) i] s) :
+    ∫ ω in s, ratio ρ μ (i + 2) ω ∂(cantorMeasure μ) ≤
+      ∫ ω in s, ratio ρ μ (i + 1) ω ∂(cantorMeasure μ) := by
+  classical
+  haveI := cantorMeasure_isProbabilityMeasure μ hm hr
+  rw [Filtration.piLE_eq_comap_frestrictLe, MeasurableSpace.measurableSet_comap] at hs
+  obtain ⟨S, -, hS⟩ := hs
+  set T : Finset (Hist i) := S.toFinite.toFinset with hTdef
+  have hST : (↑T : Set (Hist i)) = S := S.toFinite.coe_toFinset
+  have hseq : s = ⋃ h ∈ T, pathCyl (histString i h) := by
+    rw [← hS]
+    ext z
+    simp only [Set.mem_preimage, Set.mem_iUnion]
+    constructor
+    · intro hz
+      refine ⟨frestrictLe i z, ?_, ?_⟩
+      · rw [← hST] at hz; exact Finset.mem_coe.mp hz
+      · rw [pathCyl_histString_eq_preimage]
+        exact rfl
+    · rintro ⟨h, hhT, hz⟩
+      rw [pathCyl_histString_eq_preimage] at hz
+      have hzh : frestrictLe i z = h := hz
+      rw [hzh, ← hST]
+      exact Finset.mem_coe.mpr hhT
+  have hdisj : Set.Pairwise (↑T : Set (Hist i)) (Disjoint on fun h => pathCyl (histString i h)) := by
+    intro h1 _ h2 _ hne
+    simp only [Function.onFun]
+    rw [pathCyl_histString_eq_preimage, pathCyl_histString_eq_preimage, Set.disjoint_left]
+    intro z hz1 hz2
+    simp only [Set.mem_preimage, Set.mem_singleton_iff] at hz1 hz2
+    exact hne (hz1.symm.trans hz2)
+  rw [hseq,
+    integral_biUnion_finset T (fun h _ => measurableSet_pathCyl _) hdisj
+      (fun h _ => (ratio_integrable ρ μ hm hr (i + 2)).integrableOn),
+    integral_biUnion_finset T (fun h _ => measurableSet_pathCyl _) hdisj
+      (fun h _ => (ratio_integrable ρ μ hm hr (i + 1)).integrableOn)]
+  refine Finset.sum_le_sum fun h _ => ?_
+  exact ratio_setIntegral_le ρ μ hm hr hpos (i + 1) (histString i h) (histString_length i h)
+
+/-- **The bundled supermartingale**: with the index shift explained above, the
+one-step-ahead dominance ratio is a supermartingale for `Filtration.piLE` under
+`cantorMeasure μ`, whenever `μ` is an everywhere-positive measure of unit root mass. -/
+theorem ratio_supermartingale (ρ μ : Semimeasure) (hm : Semimeasure.IsMeasure μ)
+    (hr : μ [] = 1) (hpos : ∀ x, μ x ≠ 0) :
+    Supermartingale (fun n => ratio ρ μ (n + 1)) (Filtration.piLE (X := CState))
+      (cantorMeasure μ) := by
+  haveI := cantorMeasure_isProbabilityMeasure μ hm hr
+  refine supermartingale_of_setIntegral_succ_le
+    (fun n => ratio_succ_stronglyMeasurable ρ μ n)
+    (fun n => ratio_integrable ρ μ hm hr (n + 1)) ?_
+  intro i s hs
+  exact ratio_succ_setIntegral_le ρ μ hm hr hpos i s hs
+
+/-! ### L¹-boundedness and a.s. convergence -/
+
+lemma ratio_nonneg (ρ μ : Semimeasure) (n : ℕ) (z : ℕ → Bool) : 0 ≤ ratio ρ μ n z :=
+  div_nonneg ENNReal.toReal_nonneg ENNReal.toReal_nonneg
+
+/-- The supermartingale's expectation is non-increasing and bounded by `ρ []`, hence
+by `1`: chain `ratio_supermartingale`'s expectation monotonicity down to the root. -/
+lemma ratio_succ_integral_le_one (ρ μ : Semimeasure) (hm : Semimeasure.IsMeasure μ)
+    (hr : μ [] = 1) (hpos : ∀ x, μ x ≠ 0) (n : ℕ) :
+    ∫ ω, ratio ρ μ (n + 1) ω ∂(cantorMeasure μ) ≤ 1 := by
+  haveI := cantorMeasure_isProbabilityMeasure μ hm hr
+  have h1 : ∫ ω, ratio ρ μ (n + 1) ω ∂(cantorMeasure μ) ≤
+      ∫ ω, ratio ρ μ 1 ω ∂(cantorMeasure μ) := by
+    have hle := (ratio_supermartingale ρ μ hm hr hpos).setIntegral_le (Nat.zero_le n)
+      MeasurableSet.univ
+    simpa using hle
+  have h2 : ∫ ω, ratio ρ μ 1 ω ∂(cantorMeasure μ) ≤ ∫ ω, ratio ρ μ 0 ω ∂(cantorMeasure μ) := by
+    simpa using ratio_setIntegral_le ρ μ hm hr hpos 0 [] rfl
+  have h3 : ∫ ω, ratio ρ μ 0 ω ∂(cantorMeasure μ) = (ρ []).toReal := by
+    simpa using setIntegral_ratio_atom ρ μ hm hr 0 [] rfl (hpos [])
+  calc ∫ ω, ratio ρ μ (n + 1) ω ∂(cantorMeasure μ)
+      ≤ ∫ ω, ratio ρ μ 1 ω ∂(cantorMeasure μ) := h1
+    _ ≤ ∫ ω, ratio ρ μ 0 ω ∂(cantorMeasure μ) := h2
+    _ = (ρ []).toReal := h3
+    _ ≤ 1 := by
+        rw [show (1 : ℝ) = (1 : ℝ≥0∞).toReal from rfl]
+        exact ENNReal.toReal_mono ENNReal.one_ne_top (ρ.le_one [])
+
+/-- Uniform `L¹` bound for the (negated, shifted) ratio process, as required by
+mathlib's a.s. martingale convergence theorem. -/
+lemma ratio_succ_eLpNorm_bdd (ρ μ : Semimeasure) (hm : Semimeasure.IsMeasure μ)
+    (hr : μ [] = 1) (hpos : ∀ x, μ x ≠ 0) (n : ℕ) :
+    eLpNorm (-(ratio ρ μ (n + 1))) 1 (cantorMeasure μ) ≤ (1 : ℝ≥0∞) := by
+  haveI := cantorMeasure_isProbabilityMeasure μ hm hr
+  rw [eLpNorm_neg, eLpNorm_one_eq_lintegral_enorm]
+  have heq : ∀ z, ‖ratio ρ μ (n + 1) z‖ₑ = ENNReal.ofReal (ratio ρ μ (n + 1) z) := fun z =>
+    Real.enorm_eq_ofReal (ratio_nonneg ρ μ (n + 1) z)
+  simp_rw [heq]
+  rw [← ofReal_integral_eq_lintegral_ofReal (ratio_integrable ρ μ hm hr (n + 1))
+    (Filter.Eventually.of_forall (ratio_nonneg ρ μ (n + 1)))]
+  rw [← ENNReal.ofReal_one]
+  exact ENNReal.ofReal_le_ofReal (ratio_succ_integral_le_one ρ μ hm hr hpos n)
+
+/-- **A.s. convergence of the dominance ratio** (qualitative Solomonoff, convergence
+half): under `cantorMeasure μ`, `ratio ρ μ n z` converges as `n → ∞`, for
+`cantorMeasure μ`-a.e. `z`.  Proved via mathlib's `Submartingale.exists_ae_tendsto_of_bdd`
+applied to `-(fun n ↦ ratio ρ μ (n + 1))` (an `L¹`-bounded submartingale, via
+`Supermartingale.neg`), then unwinding the negation and the index shift
+(`tendsto_add_atTop_iff_nat`: convergence of `n ↦ a (n + 1)` is the same as
+convergence of `a`). -/
+theorem ratio_ae_tendsto (ρ μ : Semimeasure) (hm : Semimeasure.IsMeasure μ)
+    (hr : μ [] = 1) (hpos : ∀ x, μ x ≠ 0) :
+    ∀ᵐ z ∂(cantorMeasure μ), ∃ L : ℝ,
+      Filter.Tendsto (fun n => ratio ρ μ n z) Filter.atTop (nhds L) := by
+  haveI := cantorMeasure_isProbabilityMeasure μ hm hr
+  have hsub : Submartingale (-(fun n => ratio ρ μ (n + 1)))
+      (Filtration.piLE (X := CState)) (cantorMeasure μ) :=
+    (ratio_supermartingale ρ μ hm hr hpos).neg
+  have hbdd : ∀ n, eLpNorm ((-(fun m => ratio ρ μ (m + 1))) n) 1 (cantorMeasure μ) ≤
+      (1 : ℝ≥0∞) := by
+    intro n
+    show eLpNorm (-(ratio ρ μ (n + 1))) 1 (cantorMeasure μ) ≤ (1 : ℝ≥0∞)
+    exact ratio_succ_eLpNorm_bdd ρ μ hm hr hpos n
+  filter_upwards [hsub.exists_ae_tendsto_of_bdd hbdd] with z hz
+  obtain ⟨c, hc⟩ := hz
+  refine ⟨-c, ?_⟩
+  have hneg : Filter.Tendsto (fun n => ratio ρ μ (n + 1) z) Filter.atTop (nhds (-c)) := by
+    have := hc.neg
+    simpa using this
+  exact (Filter.tendsto_add_atTop_iff_nat (f := fun m => ratio ρ μ m z) 1).mp hneg
+
+/-! ### The qualitative Solomonoff corollary -/
+
+/-- Dominance forces `c ≠ ∞`: otherwise `c * μ x = ∞` at any `x` with `μ x ≠ 0` (e.g.
+`x = []`), forcing `ρ x = ∞`, contradicting `ρ.ne_top`. -/
+lemma Dominates.const_ne_top {ρ μ : Semimeasure} (hpos : ∀ x, μ x ≠ 0) {c : ℝ≥0∞}
+    (hcle : ∀ x, c * μ x ≤ ρ x) : c ≠ ∞ := by
+  intro hctop
+  have hle := hcle []
+  rw [hctop, ENNReal.top_mul (hpos [])] at hle
+  exact ρ.ne_top [] (top_le_iff.mp hle)
+
+/-- **Qualitative Solomonoff completeness**: if `ρ` multiplicatively dominates `μ`,
+the a.s.-convergent dominance ratio converges to a *strictly positive* limit — the
+predictor `ρ` never asymptotically forgets the true environment `μ`.  The uniform
+lower bound `ratio ρ μ n z ≥ c.toReal > 0` (for the dominance constant `c`) holds at
+*every* `n` and *every* `z` (not just a.e.), since `hpos` keeps every denominator
+`μ (prefixList z n)` positive and finite; passing to the a.e. limit preserves it. -/
+theorem ratio_liminf_pos_of_dominates (ρ μ : Semimeasure) (hm : Semimeasure.IsMeasure μ)
+    (hr : μ [] = 1) (hpos : ∀ x, μ x ≠ 0) (hdom : Dominates ρ μ) :
+    ∀ᵐ z ∂(cantorMeasure μ), ∃ L : ℝ, 0 < L ∧
+      Filter.Tendsto (fun n => ratio ρ μ n z) Filter.atTop (nhds L) := by
+  obtain ⟨c, hc0, hcle⟩ := hdom
+  have hcnetop : c ≠ ∞ := Dominates.const_ne_top hpos hcle
+  have hcpos : 0 < c.toReal := ENNReal.toReal_pos hc0 hcnetop
+  have hratio_ge : ∀ n z, c.toReal ≤ ratio ρ μ n z := by
+    intro n z
+    set x := prefixList z n with hxdef
+    have hxpos : μ x ≠ 0 := hpos x
+    have hxnetop : μ x ≠ ∞ := μ.ne_top x
+    have hxtoRealPos : 0 < (μ x).toReal := ENNReal.toReal_pos hxpos hxnetop
+    have hmulle : (c * μ x).toReal ≤ (ρ x).toReal := ENNReal.toReal_mono (ρ.ne_top x) (hcle x)
+    rw [ENNReal.toReal_mul] at hmulle
+    show c.toReal ≤ (ρ x).toReal / (μ x).toReal
+    rw [le_div_iff₀ hxtoRealPos]
+    exact hmulle
+  filter_upwards [ratio_ae_tendsto ρ μ hm hr hpos] with z hz
+  obtain ⟨L, hL⟩ := hz
+  refine ⟨L, ?_, hL⟩
+  have hLge : c.toReal ≤ L := ge_of_tendsto' hL (fun n => hratio_ge n z)
+  linarith
 
 end
