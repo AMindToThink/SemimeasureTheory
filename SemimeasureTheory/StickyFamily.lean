@@ -55,6 +55,10 @@ Main results:
   closed form of `min(A_p, B_p)` at the private index `p`, for strings deep
   enough (`p + 1 < x.length`) that both components' divergence (if any) is
   confined to time `≥ p + 1`.
+* `privateIdx`, `privateIdx_eq_some_of_zPath_beyond`,
+  `stickyFun_z_eq_y_off_private`: Lemma 5 recipe item (iii) — the collapse
+  identity holds off *every* non-private index `n` (not just `n` at or below
+  the divergence), completing `stickyFun_z_eq_y_of_diverge_le`.
 * `StickyAbsorption`: the (unproved) formal target of `Q5_STICKY_PROOF.md`.
 -/
 
@@ -650,5 +654,97 @@ def StickyAbsorption : Prop :=
     DomEquiv
       (mix stickyW (stickyFam δ hδ) hW.1 ⊓ mix stickyV (stickyFam δ hδ) hV.1)
       (mix stickyM (stickyFam δ hδ) hM)
+
+/-! ## Part 8: the collapse identity off *every* non-private index (Lemma 5 recipe, item (iii)) -/
+
+/-- The private index of a string: the first time-position holding a `true`
+bit — implemented as the first divergence from the all-`false` path. -/
+def privateIdx (x : List Bool) : Option ℕ := divergeIndex (fun _ => false) x
+
+/-- If `x` agrees with `zPath n` at every position through `n` (its
+divergence from `zPath n`, if any, is strictly beyond `n`) and `n < x.length`,
+then `x`'s private index is exactly `n`: below `n`, `zPath n` (and hence `x`)
+matches the all-`false` pattern; at `n`, `x` matches `zPath n`'s `true` bit,
+which is the all-`false` path's first disagreement. -/
+lemma privateIdx_eq_some_of_zPath_beyond :
+    ∀ (x : List Bool) (n : ℕ), n < x.length →
+      (∀ k, divergeIndex (zPath n) x = some k → n < k) →
+      privateIdx x = some n := by
+  intro x
+  induction x with
+  | nil => intro n hn _; simp at hn
+  | cons b y ih =>
+    intro n hn hbeyond
+    rw [List.length_cons] at hn
+    by_cases hlt : n < y.length
+    · have hy_hbeyond : ∀ k, divergeIndex (zPath n) y = some k → n < k := by
+        intro k hyk
+        refine hbeyond k ?_
+        rw [divergeIndex_cons, hyk]; rfl
+      have hpy : divergeIndex (fun _ => false) y = some n := ih n hlt hy_hbeyond
+      show divergeIndex (fun _ => false) (b :: y) = some n
+      rw [divergeIndex_cons, hpy]; rfl
+    · have hnone : divergeIndex (zPath n) (b :: y) = none := by
+        cases hzc : divergeIndex (zPath n) (b :: y) with
+        | none => rfl
+        | some k =>
+          exfalso
+          have hkb : k < (b :: y).length := divergeIndex_lt_length hzc
+          rw [List.length_cons] at hkb
+          have := hbeyond k hzc
+          omega
+      have hzy_none : divergeIndex (zPath n) y = none := by
+        cases hzy : divergeIndex (zPath n) y with
+        | none => rfl
+        | some k' =>
+          exfalso
+          have heq2 : divergeIndex (zPath n) (b :: y) = some k' := by
+            rw [divergeIndex_cons, hzy]; rfl
+          rw [hnone] at heq2; simp at heq2
+      have hb : zPath n y.length = b := by
+        by_contra hb'
+        have heq2 : divergeIndex (zPath n) (b :: y) = some y.length := by
+          rw [divergeIndex_cons, hzy_none]; simp [hb']
+        rw [hnone] at heq2; simp at heq2
+      have hallfalse_y : divergeIndex (fun _ => false) y = none :=
+        divergeIndex_eq_none_of_agree (zPath n) (fun _ => false) y
+          (fun i _ => by simp only [zPath, decide_eq_false_iff_not]; omega) hzy_none
+      have hbtrue : b = true := by
+        have hzn : zPath n y.length = true := by
+          simp only [zPath, decide_eq_true_eq]; omega
+        rw [hzn] at hb; exact hb.symm
+      have hnyeq : n = y.length := by omega
+      show divergeIndex (fun _ => false) (b :: y) = some n
+      rw [hnyeq, divergeIndex_cons, hallfalse_y]
+      simp [hbtrue]
+
+/-- **Lemma 5 recipe, item (iii) — the collapse identity off every
+non-private index.** For any `n` that is not `x`'s private index, the sticky
+values of `zPath n` and `yPath n` at `x` coincide: either the divergence from
+`zPath n` (if any) occurs at or before `n` (`stickyFun_z_eq_y_of_diverge_le`),
+or `x` cannot see past `n` at all (`x.length ≤ n`, so it agrees with both
+paths vacuously), or `x`'s divergence from `zPath n` would sit strictly
+beyond `n` — but then `privateIdx_eq_some_of_zPath_beyond` forces
+`privateIdx x = some n`, contradicting `hnp`. -/
+theorem stickyFun_z_eq_y_off_private (δ : ℝ≥0∞) (n : ℕ) (x : List Bool)
+    (hnp : privateIdx x ≠ some n) :
+    stickyFun δ (zPath n) x = stickyFun δ (yPath n) x := by
+  cases hzn : divergeIndex (zPath n) x with
+  | some k =>
+    by_cases hk : k ≤ n
+    · exact stickyFun_z_eq_y_of_diverge_le δ n x ⟨k, hzn, hk⟩
+    · have hk' : n < k := by omega
+      exact absurd (privateIdx_eq_some_of_zPath_beyond x n
+        (lt_trans hk' (divergeIndex_lt_length hzn)) (fun k' hk'' => by
+          rw [hzn] at hk''; injection hk'' with hk3; omega)) hnp
+  | none =>
+    by_cases hL : x.length ≤ n
+    · have hagree : ∀ i, i < x.length → zPath n i = yPath n i :=
+        fun i hi => zPath_eq_yPath_of_le n i (by omega)
+      have hyn : divergeIndex (yPath n) x = none :=
+        divergeIndex_eq_none_of_agree (zPath n) (yPath n) x hagree hzn
+      rw [stickyFun_of_none hzn, stickyFun_of_none hyn]
+    · exact absurd (privateIdx_eq_some_of_zPath_beyond x n (by omega) (fun k' hk' => by
+        rw [hzn] at hk'; simp at hk')) hnp
 
 end Semimeasure
