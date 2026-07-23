@@ -17,3 +17,4 @@ import SemimeasureTheory.NormalizeBound
 import SemimeasureTheory.Sandwich
 import SemimeasureTheory.CantorMeasure
 import SemimeasureTheory.Representation
+import SemimeasureTheory.StickyFamily
