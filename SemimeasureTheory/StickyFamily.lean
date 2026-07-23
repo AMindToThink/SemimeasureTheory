@@ -27,8 +27,9 @@ along the same `zPath`/`yPath` pairs as `MixtureEscape.lean` is
 dominance-equivalent to the *plain* (uncrossed) mixture, with explicit
 constant `C(δ) = 1 + 9/(2δ)` — in sharp contrast to the `δ = 0` case, where
 `MixtureEscape.not_infAbsorption` shows the analogous statement is false.
-Formalizing that theorem (`StickyAbsorption` below) is future work; only the
-*statement* is recorded here, in `OpenProblems`-file style.
+That theorem is now MACHINE-CHECKED: `StickyAbsorption` (statement, below)
+is proved in `StickyAbsorption.lean` (`stickyAbsorption_holds`, with
+constant `1 + 8/δ`).
 
 Main results:
 * `divergeIndex` and its two characterizations
@@ -65,7 +66,8 @@ Main results:
   slots respectively, so the meet `ξ` is `mix stickyM` plus the meet of the
   two excesses. Stops short of the further `Σ`/`Δ` tsum-split at the private
   index (future work).
-* `StickyAbsorption`: the (unproved) formal target of `Q5_STICKY_PROOF.md`.
+* `StickyAbsorption`: the formal target of `Q5_STICKY_PROOF.md` — proved in
+  `StickyAbsorption.lean` (`stickyAbsorption_holds`).
 -/
 
 import SemimeasureTheory.OpenProblems
@@ -637,8 +639,9 @@ noncomputable def stickyV (i : ℕ) : ℝ≥0∞ :=
 the even and odd slots. -/
 noncomputable def stickyM (i : ℕ) : ℝ≥0∞ := stickyEWeight (i / 2)
 
-/-- **Q5 sticky instance — sticky absorption (OPEN as a formal statement;
-paper-proved in `Q5_STICKY_PROOF.md`, referee verdict CORRECT).** For every
+/-- **Q5 sticky instance — sticky absorption (PROVED: see
+`StickyAbsorption.lean`, `stickyAbsorption_holds`; paper proof in
+`Q5_STICKY_PROOF.md`, referee verdict CORRECT).** For every
 fixed stickiness `δ ∈ (0, 2⁻¹]`, the meet of the two crossed-weight mixtures
 `mix stickyW stickyFam` and `mix stickyV stickyFam` is dominance-equivalent to
 the *plain* mixture `mix stickyM stickyFam` — i.e. `DomEquiv` holds with
@@ -651,8 +654,7 @@ FALSE): `sticky_zero_eq_diracPath` identifies that `δ = 0` boundary case
 exactly with `MixtureEscape.Fam`/`W`/`V`, so this single `Prop` interpolates
 continuously between the machine-checked escape (`δ = 0`) and the
 paper-proved (not yet machine-checked) absorption (`δ > 0`).
-Machine-checking this theorem is the open task; only its statement is
-recorded here. -/
+The proof is `stickyAbsorption_holds` in `StickyAbsorption.lean`. -/
 def StickyAbsorption : Prop :=
   ∀ (δ : ℝ≥0∞) (_hδ0 : δ ≠ 0) (hδ : δ ≤ 2⁻¹)
     (hW : OpenProblems.PosWeights stickyW) (hV : OpenProblems.PosWeights stickyV)

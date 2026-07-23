@@ -40,8 +40,17 @@ Context (established in this development + literature, 2026):
 * **Q4 `DominantNonMixture` — TRUE for an explicit family**:
   `MixtureEscape.dominantNonMixture_fam`, a purely order-theoretic
   machine-checked instance of the Wood–Sunehag–Hutter separation.
-
-`InfAbsorptionPositive` (Q5) below is the new frontier.
+* **Q5 `InfAbsorptionPositive` — OPEN in general; the sticky test family is
+  settled POSITIVELY and machine-checked** (2026-07-23 second pass):
+  `StickyAbsorption.stickyAbsorption_holds` proves
+  `StickyFamily.StickyAbsorption` — for every fixed `δ ∈ (0, 2⁻¹]` the meet
+  of the crossed sticky mixtures is dominance-equivalent to the plain
+  mixture, with explicit constants (`c₁ = 1`, `c₂ = (1 + 8δ⁻¹)⁻¹`).  Since
+  `sticky_zero_eq_diracPath` identifies `δ = 0` with the Q1 escape family,
+  the escape⟷absorption boundary for this family is exactly the loss of
+  full support: a machine-checked support-geometry dichotomy.  What remains
+  open is the universally-quantified `InfAbsorptionPositive` below (all
+  everywhere-positive families).
 -/
 
 import SemimeasureTheory.Dominance

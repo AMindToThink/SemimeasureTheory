@@ -18,3 +18,4 @@ import SemimeasureTheory.Sandwich
 import SemimeasureTheory.CantorMeasure
 import SemimeasureTheory.Representation
 import SemimeasureTheory.StickyFamily
+import SemimeasureTheory.StickyAbsorption
