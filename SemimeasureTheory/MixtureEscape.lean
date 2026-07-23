@@ -450,4 +450,25 @@ theorem dominantNonMixture_fam : OpenProblems.DominantNonMixture Fam :=
       (mixture_isUniversal V Fam V_posWeights.1 V_posWeights.2),
     fun u hu => not_domEquiv_meet_mix u hu.1⟩
 
+/-- **The escape phenomenon is exactly about families not closed under
+`⊓`.**  If a family *contains* the meet of two of its universal elements
+and also contains a positively-weighted mixture of itself, then that meet
+IS dominance-equivalent to that mixture — immediate from
+`universal_unique`.  In particular, for the family of all lower
+semicomputable semimeasures (which contains its meets, since `min` of
+l.s.c. is l.s.c., and contains its universal mixtures), meets of universal
+mixtures are absorbed: `ξ₁ ⊓ ξ₂ ≡ ξ_U`.  Contrast with `not_infAbsorption`:
+`Fam` above contains neither its meets nor its mixtures, and the meet
+escapes.  (For Hutter's Problem 2.3(a) this sharpens the picture: the
+`⊓`-candidates over the effective family are dominance-equivalent to `ξ_U`,
+but Martin-Löf convergence is not dominance-invariant — Hutter–Muchnik — so
+they remain genuinely distinct candidates pointwise.) -/
+theorem inf_domEquiv_mix_of_mem (F : ℕ → Semimeasure) (w : ℕ → ℝ≥0∞)
+    (hw : ∑' i, w i ≤ 1) (hpos : ∀ i, w i ≠ 0) {ξ₁ ξ₂ : Semimeasure}
+    (h₁ : IsUniversalFor F ξ₁) (h₂ : IsUniversalFor F ξ₂)
+    (hmem_inf : ∃ i, F i = ξ₁ ⊓ ξ₂) (hmem_mix : ∃ j, F j = mix w F hw) :
+    DomEquiv (ξ₁ ⊓ ξ₂) (mix w F hw) :=
+  universal_unique F (h₁.inf h₂) (mixture_isUniversal w F hw hpos)
+    hmem_inf hmem_mix
+
 end Semimeasure
