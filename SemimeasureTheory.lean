@@ -15,3 +15,5 @@ import SemimeasureTheory.MeetDefect
 import SemimeasureTheory.MixtureEscape
 import SemimeasureTheory.NormalizeBound
 import SemimeasureTheory.Sandwich
+import SemimeasureTheory.CantorMeasure
+import SemimeasureTheory.Representation
