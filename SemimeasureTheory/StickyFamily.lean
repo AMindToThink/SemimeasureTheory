@@ -59,6 +59,12 @@ Main results:
   `stickyFun_z_eq_y_off_private`: Lemma 5 recipe item (iii) — the collapse
   identity holds off *every* non-private index `n` (not just `n` at or below
   the divergence), completing `stickyFun_z_eq_y_of_diverge_le`.
+* `stickyW_eq_m_add`, `stickyV_eq_m_add`, `xi_eq_m_add_min`: the `ξ − m`
+  identity (Lemma 5) — `mix stickyW`/`mix stickyV` are the plain mixture
+  `mix stickyM` plus an excess (`stickySA`/`stickySB`) living on the even/odd
+  slots respectively, so the meet `ξ` is `mix stickyM` plus the meet of the
+  two excesses. Stops short of the further `Σ`/`Δ` tsum-split at the private
+  index (future work).
 * `StickyAbsorption`: the (unproved) formal target of `Q5_STICKY_PROOF.md`.
 -/
 
@@ -746,5 +752,142 @@ theorem stickyFun_z_eq_y_off_private (δ : ℝ≥0∞) (n : ℕ) (x : List Bool)
       rw [stickyFun_of_none hzn, stickyFun_of_none hyn]
     · exact absurd (privateIdx_eq_some_of_zPath_beyond x n (by omega) (fun k' hk' => by
         rw [hzn] at hk'; simp at hk')) hnp
+
+/-! ## Part 9: the `ξ − m` identity (Lemma 5 recipe) -/
+
+/-- `stickyEWeight n ≤ stickyAWeight n`: same exponent-monotonicity fact as
+`MixtureEscape.we_le_wa`. -/
+lemma stickyEWeight_le_stickyAWeight (n : ℕ) : stickyEWeight n ≤ stickyAWeight n := by
+  unfold stickyEWeight stickyAWeight
+  exact pow_le_pow_right_of_le_one' (by rw [ENNReal.inv_le_one]; norm_num) (by omega)
+
+lemma stickyW_even (n : ℕ) : stickyW (2 * n) = stickyAWeight n := by
+  have h1 : (2 * n) % 2 = 0 := by omega
+  have h2 : (2 * n) / 2 = n := by omega
+  show (if (2 * n) % 2 = 0 then stickyAWeight ((2 * n) / 2) else stickyEWeight ((2 * n) / 2))
+      = stickyAWeight n
+  rw [if_pos h1, h2]
+
+lemma stickyW_odd (n : ℕ) : stickyW (2 * n + 1) = stickyEWeight n := by
+  have h2 : (2 * n + 1) / 2 = n := by omega
+  show (if (2 * n + 1) % 2 = 0 then stickyAWeight ((2 * n + 1) / 2)
+        else stickyEWeight ((2 * n + 1) / 2)) = stickyEWeight n
+  rw [if_neg (by omega), h2]
+
+lemma stickyV_even (n : ℕ) : stickyV (2 * n) = stickyEWeight n := by
+  have h1 : (2 * n) % 2 = 0 := by omega
+  have h2 : (2 * n) / 2 = n := by omega
+  show (if (2 * n) % 2 = 0 then stickyEWeight ((2 * n) / 2) else stickyAWeight ((2 * n) / 2))
+      = stickyEWeight n
+  rw [if_pos h1, h2]
+
+lemma stickyV_odd (n : ℕ) : stickyV (2 * n + 1) = stickyAWeight n := by
+  have h2 : (2 * n + 1) / 2 = n := by omega
+  show (if (2 * n + 1) % 2 = 0 then stickyEWeight ((2 * n + 1) / 2)
+        else stickyAWeight ((2 * n + 1) / 2)) = stickyAWeight n
+  rw [if_neg (by omega), h2]
+
+lemma stickyM_even (n : ℕ) : stickyM (2 * n) = stickyEWeight n := by
+  have h2 : (2 * n) / 2 = n := by omega
+  show stickyEWeight ((2 * n) / 2) = stickyEWeight n
+  rw [h2]
+
+lemma stickyM_odd (n : ℕ) : stickyM (2 * n + 1) = stickyEWeight n := by
+  have h2 : (2 * n + 1) / 2 = n := by omega
+  show stickyEWeight ((2 * n + 1) / 2) = stickyEWeight n
+  rw [h2]
+
+/-- The excess of `stickyW` over `stickyM` on the even (`zPath`) slots. -/
+noncomputable def stickySA (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (x : List Bool) : ℝ≥0∞ :=
+  ∑' n, (stickyAWeight n - stickyEWeight n) * stickyFam δ hδ (2 * n) x
+
+/-- The excess of `stickyV` over `stickyM` on the odd (`yPath`) slots. -/
+noncomputable def stickySB (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (x : List Bool) : ℝ≥0∞ :=
+  ∑' n, (stickyAWeight n - stickyEWeight n) * stickyFam δ hδ (2 * n + 1) x
+
+/-- **Stage 2 (`W` side).** `mix stickyW stickyFam` is the plain mixture
+`mix stickyM stickyFam` plus the excess `stickySA` living on the even
+(`zPath`) slots: even/odd split (`tsum_even_add_odd`), `stickyW`/`stickyM`
+agree on the odd slots (both `stickyEWeight`), and on the even slots
+`stickyAWeight n = stickyEWeight n + (stickyAWeight n - stickyEWeight n)`. -/
+theorem stickyW_eq_m_add (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (hW : ∑' i, stickyW i ≤ 1)
+    (hM : ∑' i, stickyM i ≤ 1) (x : List Bool) :
+    mix stickyW (stickyFam δ hδ) hW x
+      = mix stickyM (stickyFam δ hδ) hM x + stickySA δ hδ x := by
+  show (∑' i, stickyW i * stickyFam δ hδ i x)
+      = (∑' i, stickyM i * stickyFam δ hδ i x) + stickySA δ hδ x
+  have hWsplit : (∑' n, stickyW (2 * n) * stickyFam δ hδ (2 * n) x)
+      + ∑' n, stickyW (2 * n + 1) * stickyFam δ hδ (2 * n + 1) x
+      = ∑' i, stickyW i * stickyFam δ hδ i x :=
+    tsum_even_add_odd (f := fun i => stickyW i * stickyFam δ hδ i x) ENNReal.summable ENNReal.summable
+  have hMsplit : (∑' n, stickyM (2 * n) * stickyFam δ hδ (2 * n) x)
+      + ∑' n, stickyM (2 * n + 1) * stickyFam δ hδ (2 * n + 1) x
+      = ∑' i, stickyM i * stickyFam δ hδ i x :=
+    tsum_even_add_odd (f := fun i => stickyM i * stickyFam δ hδ i x) ENNReal.summable ENNReal.summable
+  rw [← hWsplit, ← hMsplit]
+  simp only [stickyW_even, stickyW_odd, stickyM_even, stickyM_odd]
+  unfold stickySA
+  have hCD : (∑' n, stickyEWeight n * stickyFam δ hδ (2 * n) x)
+      + ∑' n, (stickyAWeight n - stickyEWeight n) * stickyFam δ hδ (2 * n) x
+      = ∑' n, stickyAWeight n * stickyFam δ hδ (2 * n) x := by
+    rw [← ENNReal.tsum_add]
+    refine tsum_congr fun n => ?_
+    rw [← add_mul, add_comm (stickyEWeight n), tsub_add_cancel_of_le (stickyEWeight_le_stickyAWeight n)]
+  calc (∑' n, stickyAWeight n * stickyFam δ hδ (2 * n) x)
+        + ∑' n, stickyEWeight n * stickyFam δ hδ (2 * n + 1) x
+      = ((∑' n, stickyEWeight n * stickyFam δ hδ (2 * n) x)
+          + ∑' n, (stickyAWeight n - stickyEWeight n) * stickyFam δ hδ (2 * n) x)
+        + ∑' n, stickyEWeight n * stickyFam δ hδ (2 * n + 1) x := by rw [hCD]
+    _ = ((∑' n, stickyEWeight n * stickyFam δ hδ (2 * n) x)
+          + ∑' n, stickyEWeight n * stickyFam δ hδ (2 * n + 1) x)
+        + ∑' n, (stickyAWeight n - stickyEWeight n) * stickyFam δ hδ (2 * n) x := by ring
+
+/-- **Stage 2 (`V` side).** Symmetric to `stickyW_eq_m_add`, with the excess
+`stickySB` living on the odd (`yPath`) slots instead. -/
+theorem stickyV_eq_m_add (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (hV : ∑' i, stickyV i ≤ 1)
+    (hM : ∑' i, stickyM i ≤ 1) (x : List Bool) :
+    mix stickyV (stickyFam δ hδ) hV x
+      = mix stickyM (stickyFam δ hδ) hM x + stickySB δ hδ x := by
+  show (∑' i, stickyV i * stickyFam δ hδ i x)
+      = (∑' i, stickyM i * stickyFam δ hδ i x) + stickySB δ hδ x
+  have hVsplit : (∑' n, stickyV (2 * n) * stickyFam δ hδ (2 * n) x)
+      + ∑' n, stickyV (2 * n + 1) * stickyFam δ hδ (2 * n + 1) x
+      = ∑' i, stickyV i * stickyFam δ hδ i x :=
+    tsum_even_add_odd (f := fun i => stickyV i * stickyFam δ hδ i x) ENNReal.summable ENNReal.summable
+  have hMsplit : (∑' n, stickyM (2 * n) * stickyFam δ hδ (2 * n) x)
+      + ∑' n, stickyM (2 * n + 1) * stickyFam δ hδ (2 * n + 1) x
+      = ∑' i, stickyM i * stickyFam δ hδ i x :=
+    tsum_even_add_odd (f := fun i => stickyM i * stickyFam δ hδ i x) ENNReal.summable ENNReal.summable
+  rw [← hVsplit, ← hMsplit]
+  simp only [stickyV_even, stickyV_odd, stickyM_even, stickyM_odd]
+  unfold stickySB
+  have hCD : (∑' n, stickyEWeight n * stickyFam δ hδ (2 * n + 1) x)
+      + ∑' n, (stickyAWeight n - stickyEWeight n) * stickyFam δ hδ (2 * n + 1) x
+      = ∑' n, stickyAWeight n * stickyFam δ hδ (2 * n + 1) x := by
+    rw [← ENNReal.tsum_add]
+    refine tsum_congr fun n => ?_
+    rw [← add_mul, add_comm (stickyEWeight n), tsub_add_cancel_of_le (stickyEWeight_le_stickyAWeight n)]
+  calc (∑' n, stickyEWeight n * stickyFam δ hδ (2 * n) x)
+        + ∑' n, stickyAWeight n * stickyFam δ hδ (2 * n + 1) x
+      = (∑' n, stickyEWeight n * stickyFam δ hδ (2 * n) x)
+        + ((∑' n, stickyEWeight n * stickyFam δ hδ (2 * n + 1) x)
+            + ∑' n, (stickyAWeight n - stickyEWeight n) * stickyFam δ hδ (2 * n + 1) x) := by
+          rw [hCD]
+    _ = ((∑' n, stickyEWeight n * stickyFam δ hδ (2 * n) x)
+          + ∑' n, stickyEWeight n * stickyFam δ hδ (2 * n + 1) x)
+        + ∑' n, (stickyAWeight n - stickyEWeight n) * stickyFam δ hδ (2 * n + 1) x := by ring
+
+/-- **Stage 3 (assembly): the `ξ − m` identity.** The meet of the two
+crossed mixtures is the plain mixture `m` plus the meet of the two excesses
+`stickySA`, `stickySB` — `min_add_add_left` (a common-summand pulls out of a
+`min`) applied to Stage 2's two decompositions. This is Lemma 5 of
+`Q5_STICKY_PROOF.md`, stopping short of the further `Σ`/`Δ` tsum-split at the
+private index (future work). -/
+theorem xi_eq_m_add_min (δ : ℝ≥0∞) (hδ : δ ≤ 2⁻¹) (hW : ∑' i, stickyW i ≤ 1)
+    (hV : ∑' i, stickyV i ≤ 1) (hM : ∑' i, stickyM i ≤ 1) (x : List Bool) :
+    (mix stickyW (stickyFam δ hδ) hW ⊓ mix stickyV (stickyFam δ hδ) hV) x
+      = mix stickyM (stickyFam δ hδ) hM x + (stickySA δ hδ x ⊓ stickySB δ hδ x) := by
+  rw [inf_apply, stickyW_eq_m_add δ hδ hW hM x, stickyV_eq_m_add δ hδ hV hM x,
+    min_add_add_left]
 
 end Semimeasure
