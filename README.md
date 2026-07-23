@@ -37,12 +37,12 @@ analytic results depend only on `propext`, `Classical.choice`, `Quot.sound`.
 | `NormalizeBound` | Completeness bounds survive normalization and meets: `solomonoff_bound_normalize` (the `M_norm` upper bound, verbatim constant — Problem 2.7's upper half), `solomonoff_bound_inf`, and `solomonoff_bound_normalize_inf` (the **consensus predictor** obeys the bound). |
 | `Examples` | Bernoulli environments; end-to-end machine-checked completeness bound for a concrete universal mixture. |
 | `Representation` | **Theorem A**: semimeasures ARE sub-probability measures on the completed sequence space `2^≤ω`, built by Ionescu–Tulcea (`Kernel.traj`) with an absorbing death state — cylinder mass = `ν x`, total mass = root mass, **atoms at finite points = halting defects** (`repMeasure_point`), measures = atomless representations. Believed first machine-checking of the Zvonkin–Levin representation. |
-| `CantorMeasure` | The measure-restricted construction on Cantor space: `cantorMeasure_pathCyl` (`P_μ⟦x⟧ = μ x`), projective-limit uniqueness, and the μ-relative martingale scaffold toward qualitative Solomonoff (the dominance-ratio process is adapted, integrable, and satisfies the one-step supermartingale set-integral inequality on cylinders). |
+| `CantorMeasure` | The measure-restricted construction on Cantor space (`cantorMeasure_pathCyl`: `P_μ⟦x⟧ = μ x`, projective-limit uniqueness) and **qualitative Solomonoff, machine-checked**: the dominance-ratio process is a genuine `MeasureTheory.Supermartingale` (`ratio_supermartingale`), converges `P_μ`-a.s. (`ratio_ae_tendsto`), and under `Dominates ρ μ` the a.s. limit is strictly positive (`ratio_liminf_pos_of_dominates`). |
 
-Future work: bundle the ratio process into `MeasureTheory.Supermartingale`
-and derive a.s. ratio convergence (qualitative Solomonoff); package the
-representation as a bijection on the coherent subtype; Martin-Löf tests
-toward the faithful Problem 2.3(a).
+Future work: on-sequence conditional-ratio convergence (`d_{n+1}/d_n → 1`
+from the positive-limit theorem); package the representation as a bijection
+on the coherent subtype; Martin-Löf tests toward the faithful
+Problem 2.3(a); prove the Q5 sticky-family absorption law.
 
 ## Convention
 
