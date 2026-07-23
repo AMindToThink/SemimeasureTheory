@@ -939,4 +939,23 @@ theorem ratio_liminf_pos_of_dominates (ρ μ : Semimeasure) (hm : Semimeasure.Is
   have hLge : c.toReal ≤ L := ge_of_tendsto' hL (fun n => hratio_ge n z)
   linarith
 
+/-- **On-sequence prediction-ratio convergence** (Solomonoff's qualitative
+convergence, on-sequence form).  For `μ`-almost every sequence `z`, the
+one-step ratio `ratio (n+1) / ratio n` — which is exactly the realized
+posterior ratio `(ρ(z_n | z_{<n})) / (μ(z_n | z_{<n}))` whenever the
+`ρ`-conditional is defined — converges to `1`.  Immediate from
+`ratio_liminf_pos_of_dominates`: a sequence converging to a strictly
+positive limit has consecutive-term ratios converging to `1`. -/
+theorem ratio_succ_div_tendsto_one (ρ μ : Semimeasure) (hm : Semimeasure.IsMeasure μ)
+    (hr : μ [] = 1) (hpos : ∀ x, μ x ≠ 0) (hdom : Dominates ρ μ) :
+    ∀ᵐ z ∂(cantorMeasure μ), Filter.Tendsto
+      (fun n => ratio ρ μ (n + 1) z / ratio ρ μ n z) Filter.atTop (nhds 1) := by
+  filter_upwards [ratio_liminf_pos_of_dominates ρ μ hm hr hpos hdom] with z hz
+  obtain ⟨L, hLpos, htend⟩ := hz
+  have hshift : Filter.Tendsto (fun n => ratio ρ μ (n + 1) z) Filter.atTop (nhds L) :=
+    htend.comp (Filter.tendsto_add_atTop_nat 1)
+  have hdiv := hshift.div htend (ne_of_gt hLpos)
+  rw [div_self (ne_of_gt hLpos)] at hdiv
+  exact hdiv
+
 end
