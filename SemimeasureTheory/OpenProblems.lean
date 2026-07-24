@@ -56,8 +56,11 @@ Context (established in this development + literature, 2026):
   rationals to level 4, `docs/Q5_CANDIDATES.md` in the research repo), so
   `InfAbsorptionPositive` is now expected FALSE, with `LadderEscape` the
   formal target and `not_infAbsorptionPositive_of_ladderEscape` the
-  machine-checked reduction.  A paper proof is drafted, not yet refereed;
-  the ledger will be updated only after refereeing + formalization.
+  machine-checked reduction.  The paper proof has been adversarially
+  refereed (verdict CORRECT-WITH-FIXES, fixes applied:
+  `docs/Q5_LADDER_PROOF_DRAFT.md` + `docs/referee/` in the research
+  repo).  The ledger flips to FALSE once `LadderEscape` itself is
+  machine-checked — the remaining gap is formalization, not mathematics.
 -/
 
 import SemimeasureTheory.Dominance
