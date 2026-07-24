@@ -50,7 +50,14 @@ Context (established in this development + literature, 2026):
   the escape⟷absorption boundary for this family is exactly the loss of
   full support: a machine-checked support-geometry dichotomy.  What remains
   open is the universally-quantified `InfAbsorptionPositive` below (all
-  everywhere-positive families).
+  everywhere-positive families) — where the frontier has since MOVED
+  (session 4, late): the Bernoulli neighboring-rung ladder
+  (`LadderEscape.lean`) shows the escape signature numerically (exact
+  rationals to level 4, `docs/Q5_CANDIDATES.md` in the research repo), so
+  `InfAbsorptionPositive` is now expected FALSE, with `LadderEscape` the
+  formal target and `not_infAbsorptionPositive_of_ladderEscape` the
+  machine-checked reduction.  A paper proof is drafted, not yet refereed;
+  the ledger will be updated only after refereeing + formalization.
 -/
 
 import SemimeasureTheory.Dominance
