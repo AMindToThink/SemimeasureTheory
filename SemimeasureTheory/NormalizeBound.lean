@@ -291,4 +291,98 @@ theorem flip_mix_cond_floor_normalize (z : ℕ → Bool) (w : ℕ → ℝ≥0∞
   exact le_trans (flip_mix_cond_floor z w hw t)
     (cond_le_normalize_cond _ (!(z t)) (prefixList z t) hx)
 
+/-! ### Theorem U's core: the coin-splice of a semimeasure
+
+`docs/P27_NOTE.md` §2b: the strongest form of the Problem-2.7 lower bound
+takes the reference to be `M` *itself* — dominate the "coin-splice"
+component `T_n` = (`M` up to level `n`, fair coin afterwards).  Here the
+splice is constructed for an arbitrary semimeasure and the resulting
+posterior floor — valid at **every** history of length `n`, raw and
+normalized — is proved.  In the effective instantiation `c₁` is
+`2^{-K(n)-O(1)}`, the weight universality grants the splice (an enumerable
+semimeasure of complexity `K(n) + O(1)`). -/
+
+/-- The value function of the coin-splice: `ρ` on strings of length `≤ n`,
+a fair coin afterwards (the surviving mass of the level-`n` truncation is
+spread evenly over all extensions). -/
+noncomputable def coinSpliceFun (ρ : Semimeasure) (n : ℕ) (x : List Bool) : ℝ≥0∞ :=
+  if x.length ≤ n then ρ x else ρ (x.drop (x.length - n)) * 2⁻¹ ^ (x.length - n)
+
+lemma coinSpliceFun_of_le (ρ : Semimeasure) (n : ℕ) {x : List Bool}
+    (h : x.length ≤ n) : coinSpliceFun ρ n x = ρ x := by
+  unfold coinSpliceFun
+  rw [if_pos h]
+
+/-- One-step recursion past the splice level: each bit halves the mass. -/
+lemma coinSpliceFun_cons_of_ge (ρ : Semimeasure) (n : ℕ) (x : List Bool)
+    (h : n ≤ x.length) (b : Bool) :
+    coinSpliceFun ρ n (b :: x) = coinSpliceFun ρ n x * 2⁻¹ := by
+  unfold coinSpliceFun
+  rw [if_neg (by rw [List.length_cons]; omega)]
+  by_cases hx : x.length ≤ n
+  · have hxn : x.length = n := le_antisymm hx h
+    rw [if_pos hx, show (b :: x).length - n = 1 by rw [List.length_cons]; omega]
+    rw [List.drop_succ_cons, List.drop_zero, pow_one]
+  · rw [if_neg hx,
+      show (b :: x).length - n = (x.length - n) + 1 by rw [List.length_cons]; omega,
+      List.drop_succ_cons, pow_succ]
+    ring
+
+/-- The coin-splice of `ρ` at level `n`, as a semimeasure. -/
+noncomputable def coinSplice (ρ : Semimeasure) (n : ℕ) : Semimeasure where
+  toFun := coinSpliceFun ρ n
+  root_le_one' := by
+    show coinSpliceFun ρ n [] ≤ 1
+    rw [coinSpliceFun_of_le ρ n (by simp : ([] : List Bool).length ≤ n)]
+    exact ρ.root_le_one
+  superadditive' := by
+    intro x
+    show coinSpliceFun ρ n (false :: x) + coinSpliceFun ρ n (true :: x)
+      ≤ coinSpliceFun ρ n x
+    by_cases h : n ≤ x.length
+    · rw [coinSpliceFun_cons_of_ge ρ n x h false, coinSpliceFun_cons_of_ge ρ n x h true,
+        ← mul_add]
+      have h2 : (2 : ℝ≥0∞)⁻¹ + 2⁻¹ = 1 := by
+        rw [← two_mul, ENNReal.mul_inv_cancel (by simp) (by simp)]
+      rw [h2, mul_one]
+    · rw [not_le] at h
+      rw [coinSpliceFun_of_le ρ n (by rw [List.length_cons]; omega),
+        coinSpliceFun_of_le ρ n (by rw [List.length_cons]; omega),
+        coinSpliceFun_of_le ρ n (by omega)]
+      exact ρ.superadditive x
+
+@[simp] lemma coinSplice_apply (ρ : Semimeasure) (n : ℕ) (x : List Bool) :
+    coinSplice ρ n x = coinSpliceFun ρ n x := rfl
+
+/-- At a history of exactly the splice length, the splice puts mass
+`ρ(x)/2` on **both** continuations — the coin-flip property with the
+reference equal to `ρ` itself. -/
+lemma coinSplice_cons_flip (ρ : Semimeasure) (n : ℕ) (x : List Bool)
+    (hx : x.length = n) (b : Bool) :
+    coinSplice ρ n (b :: x) = ρ x * 2⁻¹ := by
+  rw [coinSplice_apply, coinSpliceFun_cons_of_ge ρ n x (le_of_eq hx.symm) b,
+    coinSpliceFun_of_le ρ n (le_of_eq hx)]
+
+/-- **Theorem U, relativized core (`docs/P27_NOTE.md` §2b).**  If `ρ`
+dominates its own coin-splice at `n` with weight `c₁` — which universality
+grants every sense-(a) universal semimeasure with `c₁ = 2^{-K(n)-O(1)}`,
+the splice being enumerable of complexity `K(n)+O(1)` — then at **every**
+history of length `n`, both one-step posteriors of both bits, raw and
+Solomonoff-normalized, are at least `c₁/2`.  No randomness, reference
+measure, or bounded-ratio hypothesis remains: the reference is `ρ`
+itself. -/
+theorem coinSplice_cond_floor (ρ : Semimeasure) (n : ℕ) (c₁ : ℝ≥0∞)
+    (hdom : ∀ y, c₁ * coinSplice ρ n y ≤ ρ y)
+    (x : List Bool) (hx : x.length = n) (hρx : ρ x ≠ 0) (b : Bool) :
+    c₁ * 2⁻¹ ≤ ρ (b :: x) / ρ x ∧
+      c₁ * 2⁻¹ ≤ normalize ρ (b :: x) / normalize ρ x := by
+  have hflip : 2⁻¹ * ρ x ≤ coinSplice ρ n (b :: x) := by
+    rw [coinSplice_cons_flip ρ n x hx b, mul_comm]
+  have hratio : ρ x ≤ 1 * ρ x := by rw [one_mul]
+  have h1 := cond_floor ρ (coinSplice ρ n) ρ c₁ 1 hdom x b hρx hflip hratio
+  rw [div_one] at h1
+  have hnx : normalize ρ x ≠ 0 :=
+    fun h0 => hρx (le_zero_iff.1 (h0 ▸ le_normalize ρ x))
+  exact ⟨h1, le_trans h1 (cond_le_normalize_cond ρ b x hnx)⟩
+
 end Semimeasure
