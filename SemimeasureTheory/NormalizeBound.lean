@@ -19,6 +19,7 @@ structural facts:
 
 import SemimeasureTheory.RealBridge
 import SemimeasureTheory.Normalization
+import SemimeasureTheory.CountableBarrier
 
 open scoped ENNReal
 
@@ -208,5 +209,86 @@ theorem mix_cond_floor (w : ℕ → ℝ≥0∞) (F : ℕ → Semimeasure)
     w j * 2⁻¹ / c₂ ≤ mix w F hw (b :: x) / mix w F hw x :=
   cond_floor (mix w F hw) (F j) μ (w j) c₂
     (fun y => le_mix w F hw j y) x b hμx hflip hratio
+
+/-! ### A fully concrete instance: single-bit corruptions of a path
+
+The note's Theorem D, dominance-relativized and machine-checked end to end:
+take any path `z` (the "computable sequence"), the family of its
+*single-bit corruptions* `flipSeq z j` (the `λ_t` of the note — determinism
+makes the coin-flip property hold with mass `1 ≥ 2⁻¹`), and any subconvex
+weights `w` (the `2^{-K(t)}` surrogate).  Then after every correct history
+`z_{<t}`, the mixture's posterior — raw *and* normalized — on the *wrong*
+bit `!(z t)` is at least `w t / 2`.  No hypotheses remain: the
+bounded-ratio condition is free because the reference `diracPath z` has
+mass `1` on its own prefixes. -/
+
+/-- If `z'` agrees with `z` at every time `< n`, then the length-`n` prefix
+of `z` is also a prefix of `z'`. -/
+lemma isPrefixOf_prefixList_of_agree {z z' : ℕ → Bool} :
+    ∀ n : ℕ, (∀ i, i < n → z' i = z i) → IsPrefixOf z' (prefixList z n)
+  | 0, _ => trivial
+  | n + 1, h => by
+    simp only [prefixList, IsPrefixOf, prefixList_length]
+    exact ⟨isPrefixOf_prefixList_of_agree n fun i hi => h i (by omega),
+      h n (by omega)⟩
+
+/-- The single-bit corruption of the path `z` at time `t`. -/
+def flipSeq (z : ℕ → Bool) (t : ℕ) : ℕ → Bool := fun i =>
+  if i = t then !(z i) else z i
+
+lemma isPrefixOf_flipSeq_prefixList (z : ℕ → Bool) (t : ℕ) :
+    IsPrefixOf (flipSeq z t) (prefixList z t) :=
+  isPrefixOf_prefixList_of_agree t fun i hi => if_neg (by omega)
+
+lemma isPrefixOf_flipSeq_cons (z : ℕ → Bool) (t : ℕ) :
+    IsPrefixOf (flipSeq z t) ((!(z t)) :: prefixList z t) := by
+  simp only [IsPrefixOf, prefixList_length]
+  exact ⟨isPrefixOf_flipSeq_prefixList z t, if_pos rfl⟩
+
+/-- **Concrete Theorem-D instance, raw posterior.**  For the mixture over
+all single-bit corruptions of `z`, the posterior of the wrong bit after
+the correct length-`t` history is at least `w t / 2`. -/
+theorem flip_mix_cond_floor (z : ℕ → Bool) (w : ℕ → ℝ≥0∞)
+    (hw : ∑' i, w i ≤ 1) (t : ℕ) :
+    w t * 2⁻¹
+      ≤ mix w (fun j => diracPath (flipSeq z j)) hw ((!(z t)) :: prefixList z t)
+        / mix w (fun j => diracPath (flipSeq z j)) hw (prefixList z t) := by
+  have hμx : diracPath z (prefixList z t) ≠ 0 := by
+    rw [diracPath_prefixList]; exact one_ne_zero
+  have hflip : 2⁻¹ * diracPath z (prefixList z t)
+      ≤ diracPath (flipSeq z t) ((!(z t)) :: prefixList z t) := by
+    rw [diracPath_prefixList, mul_one, diracPath_apply,
+      if_pos (isPrefixOf_flipSeq_cons z t)]
+    exact ENNReal.inv_le_one.mpr one_le_two
+  have hratio : mix w (fun j => diracPath (flipSeq z j)) hw (prefixList z t)
+      ≤ 1 * diracPath z (prefixList z t) := by
+    rw [diracPath_prefixList, mul_one]
+    exact (mix w (fun j => diracPath (flipSeq z j)) hw).le_one _
+  have h := mix_cond_floor w (fun j => diracPath (flipSeq z j)) hw
+    (diracPath z) 1 t (prefixList z t) (!(z t)) hμx hflip hratio
+  rwa [div_one] at h
+
+/-- **Concrete Theorem-D instance, normalized posterior** — the
+machine-checked shape of the note's answer to Problem 2.7: the wrong-bit
+floor survives Solomonoff normalization with the identical constant
+`w t / 2`, the weight of the time-`t` corruption component standing in for
+`2^{-K(t)}`. -/
+theorem flip_mix_cond_floor_normalize (z : ℕ → Bool) (w : ℕ → ℝ≥0∞)
+    (hw : ∑' i, w i ≤ 1) (t : ℕ) (hwt : w t ≠ 0) :
+    w t * 2⁻¹
+      ≤ normalize (mix w (fun j => diracPath (flipSeq z j)) hw)
+          ((!(z t)) :: prefixList z t)
+        / normalize (mix w (fun j => diracPath (flipSeq z j)) hw)
+            (prefixList z t) := by
+  have hρx : mix w (fun j => diracPath (flipSeq z j)) hw (prefixList z t) ≠ 0 := by
+    have hcomp := le_mix w (fun j => diracPath (flipSeq z j)) hw t (prefixList z t)
+    rw [diracPath_apply, if_pos (isPrefixOf_flipSeq_prefixList z t), mul_one] at hcomp
+    exact fun h0 => hwt (le_zero_iff.1 (h0 ▸ hcomp))
+  have hx : normalize (mix w (fun j => diracPath (flipSeq z j)) hw)
+      (prefixList z t) ≠ 0 :=
+    fun h0 => hρx (le_zero_iff.1
+      (h0 ▸ le_normalize (mix w (fun j => diracPath (flipSeq z j)) hw) (prefixList z t)))
+  exact le_trans (flip_mix_cond_floor z w hw t)
+    (cond_le_normalize_cond _ (!(z t)) (prefixList z t) hx)
 
 end Semimeasure
