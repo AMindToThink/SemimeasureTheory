@@ -79,4 +79,134 @@ theorem solomonoff_bound_normalize_inf (μ ρ₁ ρ₂ : Semimeasure)
   solomonoff_bound_of_dominates μ (normalize (ρ₁ ⊓ ρ₂)) hμ hroot
     (h₁.inf h₂).normalize_left
 
+/-! ## The Problem-2.7 lower-bound layer (`docs/P27_NOTE.md`)
+
+Hutter's Problem 2.7 asks for a *lower* bound on the prediction error of
+the normalized universal predictor `M_norm`, "similar to the one given for
+`M`" (`M(x̄_t|x_{<t}) ≥ 2^{-K(t)}`).  The computability-free core of the
+resolution proposed in `docs/P27_NOTE.md` is machine-checked here:
+
+* **Lemma N** (`cond_normalize_ge`, `normalize_cond_cross`,
+  `cond_le_normalize_cond`): Solomonoff normalization can only *raise*
+  one-step posteriors — same numerator, smaller denominator, by the
+  defining semimeasure inequality `succMass ν x ≤ ν x`.  Consequently any
+  lower bound on `M`'s one-step posterior transfers to `M_norm` verbatim,
+  with the same witnesses and the same constant.
+* **The relativized floor** (`flip_floor`, `cond_floor`,
+  `cond_floor_normalize`, `mix_cond_floor`): the inequality chain of the
+  note's Theorem S, Step 3, with the effective ingredients replaced by
+  hypotheses — the weight `c₁` of a "coin-flip" component stands in for
+  `2^{-K(ν_t)}`, and the bounded-ratio hypothesis `ρ x ≤ c₂ * μ x` stands
+  in for Martin-Löf randomness of the history (Levin's characterization).
+  What remains outside the formalization is exactly the computability
+  layer: `K(t)`, enumerability of the coin-flip family, and the
+  Martin-Löf test of the note's Step 2. -/
+
+/-- **Lemma N (division form).**  The normalized one-step posterior
+`ν(xb)/succMass` dominates the raw posterior `ν(xb)/ν(x)`: same numerator,
+smaller denominator (`succMass_le`).  Unconditional — `ℝ≥0∞` division
+conventions handle the degenerate denominators. -/
+theorem cond_normalize_ge (ν : Semimeasure) (b : Bool) (x : List Bool) :
+    ν (b :: x) / ν x ≤ ν (b :: x) / succMass ν x :=
+  ENNReal.div_le_div_left (ν.succMass_le x) _
+
+/-- **Lemma N (cross-multiplied form)**, division-free. -/
+theorem normalize_cond_cross (ν : Semimeasure) (b : Bool) (x : List Bool) :
+    normalize ν x * ν (b :: x) ≤ normalize ν (b :: x) * ν x := by
+  rw [normalize_cons]
+  by_cases hS : succMass ν x = 0
+  · have hb : ν (b :: x) = 0 :=
+      le_zero_iff.1 (hS ▸ ν.apply_le_succMass b x)
+    simp [hb]
+  · have hstep : ν (b :: x) ≤ ν (b :: x) / succMass ν x * ν x := by
+      calc ν (b :: x)
+          = ν (b :: x) / succMass ν x * succMass ν x :=
+            (ENNReal.div_mul_cancel hS (ν.succMass_ne_top x)).symm
+        _ ≤ ν (b :: x) / succMass ν x * ν x :=
+            mul_le_mul_right (ν.succMass_le x) _
+    calc normalize ν x * ν (b :: x)
+        ≤ normalize ν x * (ν (b :: x) / succMass ν x * ν x) :=
+          mul_le_mul_right hstep _
+      _ = normalize ν x * (ν (b :: x) / succMass ν x) * ν x := by ring
+
+/-- The one-step posterior of `normalize ν` is exactly the
+survival-conditioned ratio `ν(xb)/succMass ν x` (whenever the history has
+positive normalized mass). -/
+theorem normalize_cond_eq (ν : Semimeasure) (b : Bool) (x : List Bool)
+    (hx : normalize ν x ≠ 0) :
+    normalize ν (b :: x) / normalize ν x = ν (b :: x) / succMass ν x := by
+  rw [normalize_cons, mul_comm, div_eq_mul_inv, mul_assoc,
+    ENNReal.mul_inv_cancel hx ((normalize ν).ne_top x), mul_one]
+
+/-- **Lemma N (posterior-ratio form).**  The one-step posterior of
+`normalize ν` dominates that of `ν` at every history and both bits: any
+lower bound on `ν`'s posterior transfers to `normalize ν` verbatim. -/
+theorem cond_le_normalize_cond (ν : Semimeasure) (b : Bool) (x : List Bool)
+    (hx : normalize ν x ≠ 0) :
+    ν (b :: x) / ν x ≤ normalize ν (b :: x) / normalize ν x := by
+  rw [normalize_cond_eq ν b x hx]
+  exact cond_normalize_ge ν b x
+
+/-- **Relativized Problem-2.7 floor, dominance step.**  If `ρ` dominates a
+component `ν` with weight `c₁` (the stand-in for `2^{-K(ν_t)}`) and `ν`
+places at least `μ(x)/2` on the continuation `x·b` (the coin-flip
+property — true for *both* bits, in particular the wrong one), then
+`ρ(x·b) ≥ c₁·μ(x)/2`. -/
+theorem flip_floor (ρ ν μ : Semimeasure) (c₁ : ℝ≥0∞)
+    (hdom : ∀ y, c₁ * ν y ≤ ρ y) (x : List Bool) (b : Bool)
+    (hflip : 2⁻¹ * μ x ≤ ν (b :: x)) :
+    c₁ * 2⁻¹ * μ x ≤ ρ (b :: x) :=
+  calc c₁ * 2⁻¹ * μ x = c₁ * (2⁻¹ * μ x) := by ring
+    _ ≤ c₁ * ν (b :: x) := mul_le_mul_right hflip _
+    _ ≤ ρ (b :: x) := hdom _
+
+/-- **Relativized Problem-2.7 floor, conditional form.**  Adding the
+bounded-ratio hypothesis `ρ x ≤ c₂·μ x` — the dominance-order surrogate
+for "`x` is a μ-random history" (Levin: `sup_n M(ω_{<n})/μ(ω_{<n}) < ∞`
+iff `ω` is μ-ML-random) — yields the one-step posterior floor
+`ρ(b|x) ≥ c₁/(2c₂)`, the exact inequality chain of Theorem S, Step 3 in
+`docs/P27_NOTE.md`. -/
+theorem cond_floor (ρ ν μ : Semimeasure) (c₁ c₂ : ℝ≥0∞)
+    (hdom : ∀ y, c₁ * ν y ≤ ρ y) (x : List Bool) (b : Bool)
+    (hμx : μ x ≠ 0)
+    (hflip : 2⁻¹ * μ x ≤ ν (b :: x)) (hratio : ρ x ≤ c₂ * μ x) :
+    c₁ * 2⁻¹ / c₂ ≤ ρ (b :: x) / ρ x := by
+  have hμt : μ x ≠ ∞ := μ.ne_top x
+  calc c₁ * 2⁻¹ / c₂
+      = c₁ * 2⁻¹ * μ x / (c₂ * μ x) := by
+        rw [ENNReal.mul_div_mul_right _ _ hμx hμt]
+    _ ≤ ρ (b :: x) / (c₂ * μ x) :=
+        ENNReal.div_le_div_right (flip_floor ρ ν μ c₁ hdom x b hflip) _
+    _ ≤ ρ (b :: x) / ρ x :=
+        ENNReal.div_le_div_left hratio _
+
+/-- **Relativized Problem-2.7 floor for the normalized predictor.**  The
+same floor holds for the *normalized* one-step posterior — this is Lemma N
+composed with `cond_floor`, i.e. the machine-checked skeleton of the
+note's main claim: the `2^{-K(t)}`-type lower bound survives Solomonoff
+normalization with the identical constant. -/
+theorem cond_floor_normalize (ρ ν μ : Semimeasure) (c₁ c₂ : ℝ≥0∞)
+    (hdom : ∀ y, c₁ * ν y ≤ ρ y) (x : List Bool) (b : Bool)
+    (hμx : μ x ≠ 0)
+    (hflip : 2⁻¹ * μ x ≤ ν (b :: x)) (hratio : ρ x ≤ c₂ * μ x)
+    (hx : normalize ρ x ≠ 0) :
+    c₁ * 2⁻¹ / c₂ ≤ normalize ρ (b :: x) / normalize ρ x :=
+  le_trans (cond_floor ρ ν μ c₁ c₂ hdom x b hμx hflip hratio)
+    (cond_le_normalize_cond ρ b x hx)
+
+/-- **The floor for mixtures**, weights made explicit: if the `j`-th
+component of a mixture is a coin-flip component at `(x, b)`, the mixture's
+(raw and normalized) posterior at `(x, b)` is at least `w j/(2c₂)` — the
+weight `w j` playing exactly the role of `2^{-K(t)}` in the effective
+instantiation. -/
+theorem mix_cond_floor (w : ℕ → ℝ≥0∞) (F : ℕ → Semimeasure)
+    (hw : ∑' i, w i ≤ 1) (μ : Semimeasure) (c₂ : ℝ≥0∞)
+    (j : ℕ) (x : List Bool) (b : Bool)
+    (hμx : μ x ≠ 0)
+    (hflip : 2⁻¹ * μ x ≤ F j (b :: x))
+    (hratio : mix w F hw x ≤ c₂ * μ x) :
+    w j * 2⁻¹ / c₂ ≤ mix w F hw (b :: x) / mix w F hw x :=
+  cond_floor (mix w F hw) (F j) μ (w j) c₂
+    (fun y => le_mix w F hw j y) x b hμx hflip hratio
+
 end Semimeasure
